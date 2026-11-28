@@ -97,7 +97,7 @@ export default function Layout({ children }) {
             <ShieldCheck size={20} color="#fff" />
           </div>
           <div className="sidebar-brand-text">
-            <h2>Captus</h2>
+            <h2>CaptusTec</h2>
             <p>Panel interno</p>
           </div>
           <button

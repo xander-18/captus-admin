@@ -88,14 +88,21 @@ export const postProyecto   = (nombre) => apiFetch('/api/proyectos', { method: '
 export const deleteProyecto = (id)     => apiFetch(`/api/proyectos/${id}`, { method: 'DELETE' });
 
 // Productos / Inventario
-export const getProductos   = ()         => apiFetch('/api/productos');
-export const postProducto   = (data)     => apiFetch('/api/productos', { method: 'POST', body: JSON.stringify(data) });
-export const putProducto    = (id, data) => apiFetch(`/api/productos/${id}`, { method: 'PUT', body: JSON.stringify(data) });
-export const deleteProducto = (id)       => apiFetch(`/api/productos/${id}`, { method: 'DELETE' });
+export const getProductos   = ()         => apiFetch('/api/inventario/productos');
+export const postProducto   = (data)     => apiFetch('/api/inventario/productos', { method: 'POST', body: JSON.stringify(data) });
+export const putProducto    = (id, data) => apiFetch(`/api/inventario/productos/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+export const deleteProducto = (id)       => apiFetch(`/api/inventario/productos/${id}`, { method: 'DELETE' });
 
-export const getMovimientos   = (desde, hasta) => apiFetch(`/api/movimientos?desde=${desde}&hasta=${hasta}`);
-export const postMovimiento   = (data)         => apiFetch('/api/movimientos', { method: 'POST', body: JSON.stringify(data) });
-export const deleteMovimiento = (id)           => apiFetch(`/api/movimientos/${id}`, { method: 'DELETE' });
+export const getMovimientos   = (desde, hasta) => apiFetch(`/api/inventario/movimientos?desde=${desde}&hasta=${hasta}`);
+export const postMovimiento   = (data)         => apiFetch('/api/inventario/movimientos', { method: 'POST', body: JSON.stringify(data) });
+export const deleteMovimiento = (id)           => apiFetch(`/api/inventario/movimientos/${id}`, { method: 'DELETE' });
+
+
+// Proveedores (inventario)
+export const getProveedores   = ()         => apiFetch('/api/inventario/proveedores');
+export const postProveedor    = (data)     => apiFetch('/api/inventario/proveedores', { method: 'POST', body: JSON.stringify(data) });
+export const putProveedor     = (id, data) => apiFetch(`/api/inventario/proveedores/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+export const deleteProveedor  = (id)       => apiFetch(`/api/inventario/proveedores/${id}`, { method: 'DELETE' });
 
 // Cotizaciones
 export const getCotizaciones = ()  => apiFetch('/api/cotizaciones');
@@ -180,7 +187,15 @@ export const putCatalogoKit = (id, data) =>
 export const deleteCatalogoKit = (id) =>
   apiFetch(`/api/catalogo/kits/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
+
+// Recibos internos
+export const getRecibos  = ()                 => apiFetch('/api/recibos');
+export const postRecibo  = (data)             => apiFetch('/api/recibos', { method: 'POST', body: JSON.stringify(data) });
+export const postAbono   = (reciboId, data)   => apiFetch(`/api/recibos/${reciboId}/abonos`, { method: 'POST', body: JSON.stringify(data) });
+export const deleteAbono = (reciboId, abonoId) => apiFetch(`/api/recibos/${reciboId}/abonos/${abonoId}`, { method: 'DELETE' });
 // export const getUsuarioRoles = (userId) => request(`/usuarios/${userId}/roles`);
+export const postLinea   = (reciboId, data)  => apiFetch(`/api/recibos/${reciboId}/lineas`, { method: 'POST', body: JSON.stringify(data) });
+export const deleteLinea = (reciboId, cid)   => apiFetch(`/api/recibos/${reciboId}/lineas/${cid}`, { method: 'DELETE' });
 
 export const asignarRol = (userId, rolId) =>
   request(`/usuarios/${userId}/roles`, {

@@ -4,11 +4,13 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import { ToastProvider } from './components/Toast';
 import Login from './pages/Seguridad/Login';
-import Ventas from './pages/Ventas';
+// import Ventas from './pages/Ventas';
 import Egresos from './pages/Egresos';
 import Clientes from './pages/Clientes';
-import Productos from './pages/Productos';
-import Cotizaciones from './pages/Cotizaciones';
+import Productos from './pages/ventas/Almacen';
+import Cotizaciones from './pages/ventas/Cotizaciones';
+import Almacen from './pages/ventas/Almacen';
+import Cobrar from './pages/ventas/Cobrar';
 import Passwords from './pages/Password';
 
 // Seguridad
@@ -18,6 +20,7 @@ import Roles from './pages/Seguridad/Roles';
 import RolPrivilegios from './pages/Seguridad/RolPrivilegios';
 import Usuarioroles from './pages/Seguridad/Usuarioroles';
 import Usuarios from './pages/Seguridad/Usuarios';
+import Ventas from './pages/Ventas';
 
 import './index.css';
 import Herramientas from './pages/operaciones/Herramientas'; 
@@ -43,12 +46,16 @@ export default function App() {
                       <Route path="/egresos" element={<Egresos />} />
                       <Route path="/clientes" element={<Clientes />} />
                       <Route path="/productos" element={<Productos />} />
-                      <Route path="/cotizaciones" element={<Cotizaciones />} />
                       <Route path="/passwords" element={<Passwords />} />
                       <Route path="/ventas" element={<Ventas />} />
                       <Route path="/herramientas" element={<Herramientas />} />
                       <Route path="/asignaciones" element={<Asignaciones />} />
                       <Route path="/catalogo" element={<Catalogo />} />
+
+
+                      <Route path="/cotizaciones" element={<Cotizaciones />} />
+                      <Route path="/almacen" element={<Almacen />} />
+                      <Route path="/cobrar" element={<Cobrar />} />
 
 
                       {/* Seguridad */}

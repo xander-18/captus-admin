@@ -617,7 +617,7 @@ import { useFechas, fechaIso, fechaDisplay } from '../hooks/useFechas';
 import { useToast } from '../components/Toast';
 import FiltroFecha from '../components/FiltroFecha';
 // Única fuente del total de una cotización (requiere `export` en Cotizaciones.jsx)
-import { calcularResumen } from './Cotizaciones';
+import { calcularResumen } from './ventas/Cotizaciones';
 
 const ESTADOS = {
   pendiente: { label: 'Pendiente', color: '#d97706' },

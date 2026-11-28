@@ -568,22 +568,22 @@ export function plantillaDe(q) {
 // MEDIDAS Y COLORES (mm). Colores tomados del logo.
 // ---------------------------------------------------------------------------
 const W = 210, H = 297;
-const L = 15, R = 195;
-const COL = { n: 15, desc: 24, cant: 128, unit: 142, tot: 168 }; // bordes de columna; el último es R
-const FOOTER_SAFE_Y = 278;
-const Y_CONTINUACION = 32;
+export const L = 15, R = 195;
+export const COL = { n: 15, desc: 24, cant: 128, unit: 142, tot: 168 }; // bordes de columna; el último es R
+export const FOOTER_SAFE_Y = 278;
+export const Y_CONTINUACION = 32;
 const IGV = 1.18;
-const C = {
+export const C = {
   azul: [16, 134, 191],
   verde: [116, 175, 53],
   caja: [238, 244, 232],
   linea: [205, 210, 215],
   gris: [90, 90, 90],
 };
-const n2 = (n) => (Number(n) || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+export const n2 = (n) => (Number(n) || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const f2 = (d) => d.toLocaleDateString("es-PE", { day: "2-digit", month: "2-digit", year: "numeric" });
 
-function cargarLogo(url) {
+export function cargarLogo(url) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -887,7 +887,7 @@ function condiciones(quote, p) {
 // ---------------------------------------------------------------------------
 const numeroDe = (q) => q.numero || q.id.slice(-4);
 
-function dibujarEncabezado(doc, logo, quote) {
+export function dibujarEncabezado(doc, logo, quote) {
   const lw = 50, lh = lw / logo.ratio, yTop = 9;
   doc.addImage(logo.data, "PNG", L, yTop, lw, lh);
 
@@ -920,7 +920,7 @@ function dibujarEncabezado(doc, logo, quote) {
   return yFin + 7;
 }
 
-function dibujarMini(doc, logo, quote) {
+export function dibujarMini(doc, logo, quote) {
   const w = 30;
   doc.addImage(logo.data, "PNG", L, 8, w, w / logo.ratio);
   doc.setTextColor(0); doc.setFont("helvetica", "bold"); doc.setFontSize(10);
@@ -930,8 +930,8 @@ function dibujarMini(doc, logo, quote) {
   doc.setLineWidth(0.2);
 }
 
-function dibujarDatos(doc, quote, y0) {
-  const fs = 9, lh = fs * 1.2 * 0.3528;
+export function dibujarDatos(doc, quote, y0) {
+  const fs = 9, lh = fs * 1.2 * 0.3528; 
   doc.setLineHeightFactor(1.2);
   doc.setFontSize(fs);
 
@@ -969,9 +969,9 @@ function dibujarDatos(doc, quote, y0) {
   return Math.max(yi, yd) + 4;
 }
 
-const TAM = (c) => (c ? { fs: 8, fsInc: 7.5, lh: 3.8, vacio: 2, pad: 0.5 } : { fs: 9, fsInc: 8.5, lh: 4.6, vacio: 3, pad: 0.8 });
+export const TAM = (c) => (c ? { fs: 8, fsInc: 7.5, lh: 3.8, vacio: 2, pad: 0.5 } : { fs: 9, fsInc: 8.5, lh: 4.6, vacio: 3, pad: 0.8 });
 
-function dibujarTabla(doc, rows, total, desglose, y0, logo, quote, t) {
+export function dibujarTabla(doc, rows, total, desglose, y0, logo, quote, t) {
   let y = y0, n = 0;
   doc.setLineHeightFactor(t.lh / (t.fs * 0.3528));
 
@@ -1106,7 +1106,7 @@ function dibujarCierre(doc, y, logo, quote, p, c) {
   bancoLineas.forEach((s) => { doc.text(s, L + 3, yy); yy += k.l; });
 }
 
-function dibujarPies(doc) {
+export function dibujarPies(doc) {
   const total = doc.getNumberOfPages();
   for (let i = 1; i <= total; i++) {
     doc.setPage(i);

@@ -9,7 +9,9 @@ import logoUrl from "../assets/logo.png";
 //   previsualizarSalidaPDF(salida, { fecha })  -> devuelve una URL (blob) para mostrar el PDF en un <iframe>
 //   exportarSalidaPDF(salida, { fecha })       -> descarga el PDF
 //
-// `salida` es lo que devuelve el backend: { id, numero, cliente, proyecto, responsable, items: [{ nombre, cantidad }] }
+// `salida` es lo que devuelve el backend, más `materiales`: equipos + accesorios
+// de la cotización (sin precio, solo nombre y cantidad), armado en el frontend
+// cada vez que se pide el PDF — no se guarda en la base de datos.
 // `fecha` es el texto ya formateado de la fecha de salida (así se usa el mismo formateo que la pantalla).
 // ---------------------------------------------------------------------------
 
@@ -28,6 +30,7 @@ const EMPRESA = {
 const W = 210;
 const L = 15, R = 195;
 const COL = { n: 15, desc: 24, cant: 104, sal: 120, ret: 138, obs: 156 }; // bordes de columna; el último es R
+const COLM = { n: 15, desc: 24, cant: 165, chk: 180 }; // columnas de la sección EQUIPOS Y MATERIALES; el último borde es R
 const FOOTER_SAFE_Y = 278;
 const Y_CONTINUACION = 32;
 const C = {
@@ -206,6 +209,66 @@ function dibujarTabla(doc, items, y0, logo, s) {
   return y;
 }
 
+// Sección "EQUIPOS Y MATERIALES": nombre, cantidad y casillero para marcar a mano. Sin precio.
+function dibujarMateriales(doc, materiales, y0, logo, s) {
+  if (!materiales?.length) return y0;
+
+  let y = y0 + 8;
+  const mid = (a, b) => (a + b) / 2;
+
+  const cabecera = () => {
+    doc.setFillColor(...C.verde);
+    doc.rect(L, y, R - L, 7, "F");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(255);
+    const ty = y + 4.7;
+    doc.text("N°", mid(COLM.n, COLM.desc), ty, { align: "center" });
+    doc.text("DESCRIPCIÓN", mid(COLM.desc, COLM.cant), ty, { align: "center" });
+    doc.text("CANT.", mid(COLM.cant, COLM.chk), ty, { align: "center" });
+    doc.text("✓", mid(COLM.chk, R), ty, { align: "center" });
+    doc.setTextColor(0);
+    y += 7;
+  };
+  const pagina = () => {
+    doc.addPage();
+    dibujarMini(doc, logo, s);
+    y = Y_CONTINUACION;
+    cabecera();
+  };
+  const linea = () => {
+    doc.setDrawColor(...C.linea); doc.setLineWidth(0.2);
+    doc.line(L, y, R, y);
+  };
+  const casilla = (xc, yc) => {
+    doc.setDrawColor(0); doc.setLineWidth(0.4);
+    doc.rect(xc - 2.2, yc - 2.2, 4.4, 4.4);
+    doc.setLineWidth(0.2);
+  };
+
+  if (y + 9 > FOOTER_SAFE_Y) { doc.addPage(); dibujarMini(doc, logo, s); y = Y_CONTINUACION; }
+  doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.setTextColor(0);
+  doc.text("EQUIPOS Y MATERIALES", L, y);
+  y += 3;
+  cabecera();
+
+  materiales.forEach((m, i) => {
+    doc.setFont("helvetica", "normal"); doc.setFontSize(FS); doc.setTextColor(0);
+    const ls = doc.splitTextToSize(String(m.nombre ?? ""), COLM.cant - COLM.desc - 4);
+    const h = Math.max(FILA_MIN, ls.length * LH + 4);
+    if (y + h > FOOTER_SAFE_Y - 10) { pagina(); doc.setFont("helvetica", "normal"); doc.setFontSize(FS); doc.setTextColor(0); }
+
+    const cy = y + h / 2;
+    const base = cy + 1.2;
+    doc.text(String(i + 1), mid(COLM.n, COLM.desc), base, { align: "center" });
+    doc.text(ls, COLM.desc + 2, base - ((ls.length - 1) * LH) / 2);
+    doc.text(String(m.cantidad), mid(COLM.cant, COLM.chk), base, { align: "center" });
+    casilla(mid(COLM.chk, R), cy);
+    y += h;
+    linea();
+  });
+
+  return y;
+}
+
 function dibujarFirmas(doc, y, logo, s) {
   y += 8;
   if (y + 42 > FOOTER_SAFE_Y) {
@@ -252,6 +315,7 @@ export function construirSalidaPDF(s, logo, fecha) {
   let y = dibujarEncabezado(doc, logo, s);
   y = dibujarDatos(doc, s, fecha, y);
   y = dibujarTabla(doc, s.items || [], y, logo, s);
+  y = dibujarMateriales(doc, s.materiales || [], y, logo, s);
   dibujarFirmas(doc, y, logo, s);
   dibujarPies(doc);
   return doc;

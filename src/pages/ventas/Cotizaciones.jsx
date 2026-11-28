@@ -18,27 +18,34 @@ import {
   Pencil,
   Save,
 } from "lucide-react";
-import KitPicker from "../components/KitPicker";
-import ProductoSelect, { BuscadorProductos } from "../components/ProductoSelect";
-import { PreviewModal, ExportModal } from "../components/ModalesCotizacion";
-import { exportarPDF, exportarPDFConCarpeta, plantillaDe } from "../utils/exportarPDF";
-import { getCarpetaExport } from "../utils/carpetaExport";
+import KitPicker from "../../components/KitPicker";
+import ProductoSelect, { BuscadorProductos } from "../../components/ProductoSelect";
+import { PreviewModal, ExportModal } from "../../components/ModalesCotizacion";
+import { exportarPDF, exportarPDFConCarpeta, plantillaDe } from "../../utils/exportarPDF";
+import { getCarpetaExport } from "../../utils/carpetaExport";
 import {
   duplicarCotizacion,
   tokens,
   coincide,
   productosQueCoinciden,
-} from "../utils/cotizaciones";
-import { normalizarTexto, limpiarEspacios, normalizarCotizacion, clave } from "../utils/textos";
-import { consultarDocumento } from "../components/consultarDocument";
+} from "../../utils/cotizaciones";
+import { normalizarTexto, limpiarEspacios, normalizarCotizacion, clave } from "../../utils/textos";
+import { consultarDocumento } from "../../components/consultarDocument";
 import {
   getCotizaciones,
   putCotizacion,
   getCatalogo,
   putCatalogoKit,
   putCatalogoProducto,
-} from "../api";
+} from "../../api";
 import { Select, MenuItem, Box } from "@mui/material";
+
+import { useNavigate } from "react-router-dom";
+import { Receipt } from "lucide-react";
+import { postRecibo } from "../../api";
+import { reciboDesdeCotizacion } from "../../utils/recibos";
+
+const RUTA_COBRAR = "/cobrar";
 
 const CUSTOM_OPTION = "__custom__";
 const STATUS_LABELS = { borrador: "Borrador", revision: "En revisión", aprobada: "Aprobada", enviada: "Enviada", ganada: "Ganada", anulada: "Anulada" };
@@ -52,9 +59,9 @@ const STATUS_COLORS = {
   borrador: { bg: "#f1f5f9", fg: "#475569", dot: "#94a3b8" },
   revision: { bg: "#fef3c7", fg: "#92400e", dot: "#f59e0b" },
   aprobada: { bg: "#dcfce7", fg: "#166534", dot: "#22c55e" },
-  enviada:  { bg: "#dbeafe", fg: "#1e40af", dot: "#3b82f6" },
-  ganada:   { bg: "#bbf7d0", fg: "#14532d", dot: "#16a34a" },
-  anulada:  { bg: "#fee2e2", fg: "#991b1b", dot: "#ef4444" },
+  enviada: { bg: "#dbeafe", fg: "#1e40af", dot: "#3b82f6" },
+  ganada: { bg: "#bbf7d0", fg: "#14532d", dot: "#16a34a" },
+  anulada: { bg: "#fee2e2", fg: "#991b1b", dot: "#ef4444" },
 };
 
 const fmt = (n) => "S/ " + (n || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -184,10 +191,10 @@ function blankQuote() {
     transporte: blankExtra(),
     certificado: blankExtra(),
     laborModo: "total",     // "total" | "items"
-    laborItems: [], 
+    laborItems: [],
     laborPersonalizado: false,  // checkbox: usar título y descripción propios (solo modo "total")
-laborTitulo: "",
-laborDescripcion: "",
+    laborTitulo: "",
+    laborDescripcion: "",
     serviciosAdicionales: [],
     descuentos: [],
     nota: "",              // texto libre; sale en el PDF antes de Términos y condiciones
@@ -286,6 +293,21 @@ export default function CotizacionesApp() {
   const [exportandoPDF, setExportandoPDF] = useState(null); // texto del loader mientras se genera el PDF, o null
   const [aviso, setAviso] = useState("");           // mensaje breve de confirmación (toast)
 
+  const navigate = useNavigate();
+
+  const generarRecibo = async (q) => {
+    if (q.status !== "ganada") return;
+    try {
+      const recibo = await postRecibo(
+        reciboDesdeCotizacion(q, calcularResumen(q), catalog, TITULO_AC[plantillaDe(q)])
+      );
+      navigate(RUTA_COBRAR, { state: { abrirId: recibo.id } });
+    } catch (e) {
+      alert("No se pudo generar el recibo: " + e.message);
+    }
+  };
+
+
   // Cargar la lista desde el servidor
   const cargar = () => {
     setCargando(true);
@@ -316,10 +338,10 @@ export default function CotizacionesApp() {
 
   useEffect(cargarCatalogo, []);
 
-// Productos escritos a mano (sin pid): se registran en el catálogo del servidor y el
-// ítem queda vinculado a ese producto. Si ya existe uno con el mismo nombre, solo se vincula.
-// Si falla el registro de un producto, NO se bloquea el guardado de la cotización.
- const registrarProductosNuevos = async (q) => {
+  // Productos escritos a mano (sin pid): se registran en el catálogo del servidor y el
+  // ítem queda vinculado a ese producto. Si ya existe uno con el mismo nombre, solo se vincula.
+  // Si falla el registro de un producto, NO se bloquea el guardado de la cotización.
+  const registrarProductosNuevos = async (q) => {
     let huboNuevos = false;
     const vistos = new Set(); // evita crear dos veces el mismo nombre en una misma cotización
 
@@ -361,7 +383,7 @@ export default function CotizacionesApp() {
 
   // Guarda (o actualiza) un kit en el catálogo del servidor y recarga la lista.
   // Lo usa KitPicker cuando el usuario guarda una cotización actual como kit nuevo.
-   const guardarKit = async (id, datos) => {
+  const guardarKit = async (id, datos) => {
     await putCatalogoKit(id, datos);
     cargarCatalogo();
   };
@@ -458,7 +480,7 @@ export default function CotizacionesApp() {
   //   }
   // };
 
-   const guardar = async (q = quote) => {
+  const guardar = async (q = quote) => {
     setGuardando(true);
     try {
       await registrarProductosNuevos(q);
@@ -511,7 +533,7 @@ export default function CotizacionesApp() {
       } else {
         alert(
           "La cotización se guardó, pero el PDF no se pudo guardar en la carpeta compartida (se descargó por el navegador en su lugar):\n" +
-            (r.error || "")
+          (r.error || "")
         );
       }
     } catch (e) {
@@ -632,12 +654,12 @@ export default function CotizacionesApp() {
   };
 
   const confirmLabor = () => updateField("laborApproval", "approved");
-const togglePersonalizarLabor = (on) =>
-  setQuote((q) => ({
-    ...q,
-    laborPersonalizado: on,
-    ...(on ? {} : { laborTitulo: "", laborDescripcion: "" }),
-  }));
+  const togglePersonalizarLabor = (on) =>
+    setQuote((q) => ({
+      ...q,
+      laborPersonalizado: on,
+      ...(on ? {} : { laborTitulo: "", laborDescripcion: "" }),
+    }));
 
   const toggleExtraRequired = (f) =>
     setQuote((q) => ({ ...q, [f]: q[f].required ? blankExtra() : { ...q[f], required: true } }));
@@ -671,15 +693,15 @@ const togglePersonalizarLabor = (on) =>
     }
   };
 
-const cambiarEstado = async (row, nuevo) => {
-  if (nuevo === row.status) return;
-  try {
-    await guardar({ ...row, status: nuevo });
-    setAviso(`${row.numero || "Cotización"} · ${STATUS_LABELS[nuevo]}`);
-  } catch (e) {
-    alert("No se pudo cambiar el estado: " + e.message);
-  }
-};
+  const cambiarEstado = async (row, nuevo) => {
+    if (nuevo === row.status) return;
+    try {
+      await guardar({ ...row, status: nuevo });
+      setAviso(`${row.numero || "Cotización"} · ${STATUS_LABELS[nuevo]}`);
+    } catch (e) {
+      alert("No se pudo cambiar el estado: " + e.message);
+    }
+  };
 
   const summary = useMemo(() => calcularResumen(quote), [quote]);
 
@@ -737,6 +759,18 @@ const cambiarEstado = async (row, nuevo) => {
                   <button className="btn" onClick={() => setExportando(quote)} disabled={ocupado}>
                     <FileDown size={16} /> Exportar
                   </button>
+                  {quote.status === "ganada" && (
+                    <button
+                      className="btn btn-primary"
+                      disabled={ocupado}
+                      onClick={async () => {
+                        try { generarRecibo(await guardar()); }
+                        catch (e) { alert("No se pudo guardar: " + e.message); }
+                      }}
+                    >
+                      <Receipt size={16} /> Generar recibo
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -802,6 +836,7 @@ const cambiarEstado = async (row, nuevo) => {
                       <th>Venta total</th>
                       <th>Margen</th>
                       <th>Fecha</th>
+                      <th className="th-acciones">Acciones</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -823,37 +858,60 @@ const cambiarEstado = async (row, nuevo) => {
                               </div>
                             )}
                           </td>
-{/*                           
+
+                          {/*                           
                           <td data-label="Estado">
                             <span className={`status-badge ${STATUS_BADGE_CLASS[row.status]}`}>{STATUS_LABELS[row.status]}</span>
                           </td> */}
 
-<td data-label="Estado" onClick={(e) => e.stopPropagation()}>
-  <select
-    className={`status-select ${STATUS_BADGE_CLASS[row.status]}`}
-    value={row.status}
-    disabled={ocupado}
-    onChange={(e) => cambiarEstado(row, e.target.value)}
-    aria-label="Cambiar estado"
-  >
-    {Object.entries(STATUS_LABELS).map(([k, v]) => (
-      <option key={k} value={k}>{v}</option>
-    ))}
-  </select>
-</td>
+                          <td data-label="Estado" onClick={(e) => e.stopPropagation()}>
+                            <select
+                              className={`status-select ${STATUS_BADGE_CLASS[row.status]}`}
+                              value={row.status}
+                              disabled={ocupado}
+                              onChange={(e) => cambiarEstado(row, e.target.value)}
+                              aria-label="Cambiar estado"
+                            >
+                              {Object.entries(STATUS_LABELS).map(([k, v]) => (
+                                <option key={k} value={k}>{v}</option>
+                              ))}
+                            </select>
+                          </td>
 
                           <td data-label="Venta total" className="cell-strong">{fmt(s.ventaTotal)}</td>
                           <td data-label="Margen" className={`cell-margin ${s.margenPct < 20 ? "c-danger" : "c-ok"}`}>
                             {s.margenPct.toFixed(1)}%
                           </td>
                           <td data-label="Fecha" className="cell-muted">{fechaCorta(row.fecha)}</td>
-                          <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap", textAlign: "right" }}>
-                            <button className="btn" title="Vista previa del PDF" onClick={() => setPreview(row)}>
-                              <Eye size={14} />
-                            </button>{" "}
-                            <button className="btn" title="Duplicar cotización" onClick={() => duplicar(row.id)} disabled={ocupado}>
-                              <Copy size={14} />
-                            </button>
+
+                          <td className="cell-actions" onClick={(e) => e.stopPropagation()}>
+                            <div className="row-actions">
+                              {row.status === "ganada" && (
+                                <button
+                                  className="btn-row btn-row-success"
+                                  title="Crear el recibo de cobro de esta cotización ganada"
+                                  onClick={() => generarRecibo(row)}
+                                  disabled={ocupado}
+                                >
+                                  <Receipt size={14} /> Generar recibo
+                                </button>
+                              )}
+                              <button
+                                className="btn-row"
+                                title="Ver cómo quedará el PDF de esta cotización"
+                                onClick={() => setPreview(row)}
+                              >
+                                <Eye size={14} /> Vista previa
+                              </button>
+                              <button
+                                className="btn-row"
+                                title="Crear una copia de esta cotización con un nuevo número"
+                                onClick={() => duplicar(row.id)}
+                                disabled={ocupado}
+                              >
+                                <Copy size={14} /> Crear copia
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -981,164 +1039,164 @@ const cambiarEstado = async (row, nuevo) => {
                 />
 
                 {/* Mano de obra + extras */}
-              <div className="card">
-  <div className="card-header labor-header">
-    <span className="card-title">{esKit ? "Instalación" : "Servicios de Instalacion"}</span>
-    <span className="card-amount">{fmt(summary.labor)}</span>
-  </div>
+                <div className="card">
+                  <div className="card-header labor-header">
+                    <span className="card-title">{esKit ? "Instalación" : "Servicios de Instalacion"}</span>
+                    <span className="card-amount">{fmt(summary.labor)}</span>
+                  </div>
 
-  <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-    <button
-      className={`btn btn-toggle-cols ${(quote.laborModo || "total") === "total" ? "is-active" : ""}`}
-      onClick={() => updateField("laborModo", "total")}
-    >
-      Monto total
-    </button>
-    <button
-      className={`btn btn-toggle-cols ${quote.laborModo === "items" ? "is-active" : ""}`}
-      onClick={() => updateField("laborModo", "items")}
-    >
-      Desglosar por ítems
-    </button>
-  </div>
+                  <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
+                    <button
+                      className={`btn btn-toggle-cols ${(quote.laborModo || "total") === "total" ? "is-active" : ""}`}
+                      onClick={() => updateField("laborModo", "total")}
+                    >
+                      Monto total
+                    </button>
+                    <button
+                      className={`btn btn-toggle-cols ${quote.laborModo === "items" ? "is-active" : ""}`}
+                      onClick={() => updateField("laborModo", "items")}
+                    >
+                      Desglosar por ítems
+                    </button>
+                  </div>
 
- {(quote.laborModo || "total") === "total" ? (
-  <>
-    <div className="labor-row">
-      <div className="labor-input-wrap">
-        <span>S/</span>
-        <input
-          type="number"
-          className="labor-input"
-          value={quote.laborApproval === "approved" ? quote.laborValue : quote.laborValue || ""}
-          readOnly={quote.laborApproval === "approved" && role === "vendedor"}
-          onChange={(e) => updateField("laborValue", parseFloat(e.target.value) || 0)}
-        />
-      </div>
-      {quote.laborApproval === "approved" ? (
-        <span className="approved-tag"><Check size={12} /> Aprobado</span>
-      ) : (
-        <button className="btn btn-primary" onClick={confirmLabor}>Confirmar</button>
-      )}
-    </div>
+                  {(quote.laborModo || "total") === "total" ? (
+                    <>
+                      <div className="labor-row">
+                        <div className="labor-input-wrap">
+                          <span>S/</span>
+                          <input
+                            type="number"
+                            className="labor-input"
+                            value={quote.laborApproval === "approved" ? quote.laborValue : quote.laborValue || ""}
+                            readOnly={quote.laborApproval === "approved" && role === "vendedor"}
+                            onChange={(e) => updateField("laborValue", parseFloat(e.target.value) || 0)}
+                          />
+                        </div>
+                        {quote.laborApproval === "approved" ? (
+                          <span className="approved-tag"><Check size={12} /> Aprobado</span>
+                        ) : (
+                          <button className="btn btn-primary" onClick={confirmLabor}>Confirmar</button>
+                        )}
+                      </div>
 
-    <label className="extra-cost-toggle" style={{ marginTop: 10 }}>
-      <input
-        type="checkbox"
-        checked={!!quote.laborPersonalizado}
-        onChange={(e) => togglePersonalizarLabor(e.target.checked)}
-      />
-      Personalizar título y descripción
-    </label>
+                      <label className="extra-cost-toggle" style={{ marginTop: 10 }}>
+                        <input
+                          type="checkbox"
+                          checked={!!quote.laborPersonalizado}
+                          onChange={(e) => togglePersonalizarLabor(e.target.checked)}
+                        />
+                        Personalizar título y descripción
+                      </label>
 
-    {quote.laborPersonalizado && (
-      <>
-        <div className="field" style={{ marginTop: 8 }}>
-          <label>Título (si lo dejas vacío sale el de siempre)</label>
-          <CampoTexto
-            placeholder={esKit ? "Ej. INSTALACIÓN" : "Ej. SERVICIO DE INSTALACIÓN DE CCTV"}
-            value={quote.laborTitulo}
-            onChange={(v) => updateField("laborTitulo", v)}
-          />
-        </div>
+                      {quote.laborPersonalizado && (
+                        <>
+                          <div className="field" style={{ marginTop: 8 }}>
+                            <label>Título (si lo dejas vacío sale el de siempre)</label>
+                            <CampoTexto
+                              placeholder={esKit ? "Ej. INSTALACIÓN" : "Ej. SERVICIO DE INSTALACIÓN DE CCTV"}
+                              value={quote.laborTitulo}
+                              onChange={(v) => updateField("laborTitulo", v)}
+                            />
+                          </div>
 
-        <div className="field" style={{ marginTop: 8 }}>
-          <label>Descripción (una línea por renglón — si la dejas vacía sale el detalle de siempre)</label>
-          <textarea
-            rows={4}
-            placeholder={"Ej.\nInstalación y configuración de 8 cámaras IP\nTendido de cableado UTP y canalización\nCapacitación al finalizar el servicio"}
-            value={quote.laborDescripcion || ""}
-            onChange={(e) => updateField("laborDescripcion", e.target.value)}
-            onBlur={(e) => {
-              const limpio = e.target.value
-                .split("\n")
-                .map((s) => limpiarEspacios(s))
-                .join("\n")
-                .trim();
-              if (limpio !== e.target.value) updateField("laborDescripcion", limpio);
-            }}
-            style={{
-              width: "100%",
-              resize: "vertical",
-              fontFamily: "inherit",
-              fontSize: 14,
-              padding: "8px 10px",
-              borderRadius: 6,
-              border: "1px solid #cbd5e1",
-              boxSizing: "border-box",
-            }}
-          />
-        </div>
-      </>
-    )}
-  </>
-) : (
-  <>
-    <div className="field" style={{ marginBottom: 10 }}>
-      <label>Título en el PDF (opcional — si lo dejas vacío sale el de siempre)</label>
-      <CampoTexto
-        placeholder={esKit ? "Ej. INSTALACIÓN" : "Ej. SERVICIO DE INSTALACIÓN Y MANTENIMIENTO"}
-        value={quote.laborTitulo}
-        onChange={(v) => updateField("laborTitulo", v)}
-      />
-    </div>
-    <LineasLibres
-      label="ÍTEMS DE INSTALACIÓN"
-      textoAgregar="Agregar ítem de instalación"
-      placeholder="Describe el ítem (Ej. Instalación de cámaras, Mantenimiento pozo a tierra)"
-      field="laborItems"
-      lineas={quote.laborItems || []}
-      onAdd={addLinea}
-      onUpdate={updateLinea}
-      onRemove={removeLinea}
-    />
-  </>
-)}
+                          <div className="field" style={{ marginTop: 8 }}>
+                            <label>Descripción (una línea por renglón — si la dejas vacía sale el detalle de siempre)</label>
+                            <textarea
+                              rows={4}
+                              placeholder={"Ej.\nInstalación y configuración de 8 cámaras IP\nTendido de cableado UTP y canalización\nCapacitación al finalizar el servicio"}
+                              value={quote.laborDescripcion || ""}
+                              onChange={(e) => updateField("laborDescripcion", e.target.value)}
+                              onBlur={(e) => {
+                                const limpio = e.target.value
+                                  .split("\n")
+                                  .map((s) => limpiarEspacios(s))
+                                  .join("\n")
+                                  .trim();
+                                if (limpio !== e.target.value) updateField("laborDescripcion", limpio);
+                              }}
+                              style={{
+                                width: "100%",
+                                resize: "vertical",
+                                fontFamily: "inherit",
+                                fontSize: 14,
+                                padding: "8px 10px",
+                                borderRadius: 6,
+                                border: "1px solid #cbd5e1",
+                                boxSizing: "border-box",
+                              }}
+                            />
+                          </div>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="field" style={{ marginBottom: 10 }}>
+                        <label>Título en el PDF (opcional — si lo dejas vacío sale el de siempre)</label>
+                        <CampoTexto
+                          placeholder={esKit ? "Ej. INSTALACIÓN" : "Ej. SERVICIO DE INSTALACIÓN Y MANTENIMIENTO"}
+                          value={quote.laborTitulo}
+                          onChange={(v) => updateField("laborTitulo", v)}
+                        />
+                      </div>
+                      <LineasLibres
+                        label="ÍTEMS DE INSTALACIÓN"
+                        textoAgregar="Agregar ítem de instalación"
+                        placeholder="Describe el ítem (Ej. Instalación de cámaras, Mantenimiento pozo a tierra)"
+                        field="laborItems"
+                        lineas={quote.laborItems || []}
+                        onAdd={addLinea}
+                        onUpdate={updateLinea}
+                        onRemove={removeLinea}
+                      />
+                    </>
+                  )}
 
-  <div className="separator spaced"></div>
-  <ExtraCostRow
-    label="Transporte"
-    field="transporte"
-    data={quote.transporte}
-    onToggle={toggleExtraRequired}
-    onChangeValue={updateExtraValue}
-    onConfirm={confirmExtra}
-    role={role}
-  />
-  <div className="separator spaced"></div>
-  <ExtraCostRow
-    label="CERTIFICADO"
-    field="certificado"
-    data={quote.certificado}
-    onToggle={toggleExtraRequired}
-    onChangeValue={updateExtraValue}
-    onConfirm={confirmExtra}
-    role={role}
-  />
-  <div className="separator spaced"></div>
-  <LineasLibres
-    label="SERVICIOS ADICIONALES"
-    textoAgregar="Agregar servicio adicional"
-    placeholder="Describe el servicio (Ej. Configuración de CCTV remoto)"
-    field="serviciosAdicionales"
-    lineas={quote.serviciosAdicionales || []}
-    onAdd={addLinea}
-    onUpdate={updateLinea}
-    onRemove={removeLinea}
-  />
-  <div className="separator spaced"></div>
-  <LineasLibres
-    label="DESCUENTOS"
-    textoAgregar="Agregar descuento"
-    placeholder="Describe el descuento (Ej. Descuento por pronto pago)"
-    field="descuentos"
-    lineas={quote.descuentos || []}
-    onAdd={addLinea}
-    onUpdate={updateLinea}
-    onRemove={removeLinea}
-    restar
-  />
-</div>
+                  <div className="separator spaced"></div>
+                  <ExtraCostRow
+                    label="Transporte"
+                    field="transporte"
+                    data={quote.transporte}
+                    onToggle={toggleExtraRequired}
+                    onChangeValue={updateExtraValue}
+                    onConfirm={confirmExtra}
+                    role={role}
+                  />
+                  <div className="separator spaced"></div>
+                  <ExtraCostRow
+                    label="CERTIFICADO"
+                    field="certificado"
+                    data={quote.certificado}
+                    onToggle={toggleExtraRequired}
+                    onChangeValue={updateExtraValue}
+                    onConfirm={confirmExtra}
+                    role={role}
+                  />
+                  <div className="separator spaced"></div>
+                  <LineasLibres
+                    label="SERVICIOS ADICIONALES"
+                    textoAgregar="Agregar servicio adicional"
+                    placeholder="Describe el servicio (Ej. Configuración de CCTV remoto)"
+                    field="serviciosAdicionales"
+                    lineas={quote.serviciosAdicionales || []}
+                    onAdd={addLinea}
+                    onUpdate={updateLinea}
+                    onRemove={removeLinea}
+                  />
+                  <div className="separator spaced"></div>
+                  <LineasLibres
+                    label="DESCUENTOS"
+                    textoAgregar="Agregar descuento"
+                    placeholder="Describe el descuento (Ej. Descuento por pronto pago)"
+                    field="descuentos"
+                    lineas={quote.descuentos || []}
+                    onAdd={addLinea}
+                    onUpdate={updateLinea}
+                    onRemove={removeLinea}
+                    restar
+                  />
+                </div>
 
                 {/* Nota y garantía: la nota sale en el PDF justo antes de Términos y condiciones */}
                 <div className="card">
@@ -1274,14 +1332,14 @@ const cambiarEstado = async (row, nuevo) => {
 
                 <div className="separator spaced-sm"></div>
 
-<div className="summary-line total">
-  <span>Margen de ganancia</span>
-  <span className={summary.margenPct < 20 ? "c-danger" : "c-ok"}>
-    {fmt(summary.margen)} · {summary.margenPct.toFixed(1)}%
-  </span>
-</div>
+                <div className="summary-line total">
+                  <span>Margen de ganancia</span>
+                  <span className={summary.margenPct < 20 ? "c-danger" : "c-ok"}>
+                    {fmt(summary.margen)} · {summary.margenPct.toFixed(1)}%
+                  </span>
+                </div>
 
-<div className="separator"></div>
+                <div className="separator"></div>
 
 
                 <div className="separator"></div>
@@ -1538,10 +1596,10 @@ function LineasLibres({ label, textoAgregar, placeholder, field, lineas, onAdd, 
 // ---------------------------------------------------------------------------
 const COLORES = {
   compra: { group: "#fcd34d", sub: "#fef3c7", cell: "#fffbeb", strong: "#fde68a", text: "#78350f" },
-  venta:  { group: "#93c5fd", sub: "#dbeafe", cell: "#eff6ff", strong: "#bfdbfe", text: "#1e3a8a" },
-  igv:    { group: "#fca5a5", sub: "#fee2e2", cell: "#fef2f2", strong: "#fecaca", text: "#b91c1c" },
+  venta: { group: "#93c5fd", sub: "#dbeafe", cell: "#eff6ff", strong: "#bfdbfe", text: "#1e3a8a" },
+  igv: { group: "#fca5a5", sub: "#fee2e2", cell: "#fef2f2", strong: "#fecaca", text: "#b91c1c" },
   margen: { group: "#86efac", sub: "#dcfce7", cell: "#f0fdf4", text: "#14532d" },
-  ok:  "#15803d",
+  ok: "#15803d",
   bad: "#b91c1c",
 };
 
@@ -1736,16 +1794,16 @@ function ItemsCard({ title, cat, items, catalogItems, addItem, addCustomItem, re
                   ].join(" ").trim();
 
                   // Celda de % MARGEN (se usa en una u otra posición según showCols)
-              const celdaMargenPct = (
-  <td style={estiloCelda(COLORES.venta.cell)}>
- <CampoNumero
-  className="compact-input"
-  value={Number(margenActual.toFixed(3))}
-  onChange={(v) => updateItem(cat, i, "margen", v)}
-  title={`CU.NETO venta = ${cuTotalCompra.toFixed(2)} × (1 + ${margenActual.toFixed(3)}%) = ${(cuTotalCompra * (1 + margenActual / 100)).toFixed(2)}`}
-/>
-  </td>
-);
+                  const celdaMargenPct = (
+                    <td style={estiloCelda(COLORES.venta.cell)}>
+                      <CampoNumero
+                        className="compact-input"
+                        value={Number(margenActual.toFixed(3))}
+                        onChange={(v) => updateItem(cat, i, "margen", v)}
+                        title={`CU.NETO venta = ${cuTotalCompra.toFixed(2)} × (1 + ${margenActual.toFixed(3)}%) = ${(cuTotalCompra * (1 + margenActual / 100)).toFixed(2)}`}
+                      />
+                    </td>
+                  );
                   return (
                     <tr
                       key={i}
@@ -1805,15 +1863,15 @@ function ItemsCard({ title, cat, items, catalogItems, addItem, addCustomItem, re
                           onChange={(e) => updateItem(cat, i, "qty", e.target.value)}
                         />
                       </td> */}
-                      
+
                       <td className="sticky-1" style={izq1}>
-                      <CampoNumero
-  entero
-  className="compact-input qty-input"
-  value={item.qty}
-  onChange={(v) => updateItem(cat, i, "qty", v)}
-/>
-</td>
+                        <CampoNumero
+                          entero
+                          className="compact-input qty-input"
+                          value={item.qty}
+                          onChange={(v) => updateItem(cat, i, "qty", v)}
+                        />
+                      </td>
 
                       <td className="sticky-2" style={izq2}>
                         {isCustom ? (
@@ -1857,11 +1915,11 @@ function ItemsCard({ title, cat, items, catalogItems, addItem, addCustomItem, re
                             title="Editar Neto"
                           /> */}
                           <CampoNumero
-  className="compact-input"
-  value={cuNetoCompra.toFixed(2)}
-  onChange={(v) => updateItem(cat, i, "costo_neto", v)}
-  title="Editar Neto"
-/>
+                            className="compact-input"
+                            value={cuNetoCompra.toFixed(2)}
+                            onChange={(v) => updateItem(cat, i, "costo_neto", v)}
+                            title="Editar Neto"
+                          />
                         </td>
                       )}
                       {showCols && (
@@ -1880,11 +1938,11 @@ function ItemsCard({ title, cat, items, catalogItems, addItem, addCustomItem, re
                             title="Editar CU Total"
                           /> */}
                           <CampoNumero
-  className="compact-input"
-  value={cuTotalCompra.toFixed(2)}
-  onChange={(v) => updateItem(cat, i, "costo", v)}
-  title="Editar CU Total"
-/>
+                            className="compact-input"
+                            value={cuTotalCompra.toFixed(2)}
+                            onChange={(v) => updateItem(cat, i, "costo", v)}
+                            title="Editar CU Total"
+                          />
                         </td>
                       )}
                       {showCols && (
@@ -1908,11 +1966,11 @@ function ItemsCard({ title, cat, items, catalogItems, addItem, addCustomItem, re
                             title="Editar Neto Venta"
                           /> */}
                           <CampoNumero
-  className="compact-input"
-  value={cuNetoVenta.toFixed(2)}
-  onChange={(v) => updateItem(cat, i, "precio_neto", v)}
-  title="Editar Neto Venta"
-/>
+                            className="compact-input"
+                            value={cuNetoVenta.toFixed(2)}
+                            onChange={(v) => updateItem(cat, i, "precio_neto", v)}
+                            title="Editar Neto Venta"
+                          />
                         </td>
                       )}
                       {showCols && celdaMargenPct}
@@ -1930,10 +1988,10 @@ function ItemsCard({ title, cat, items, catalogItems, addItem, addCustomItem, re
                           onChange={(e) => updateItem(cat, i, "precio", e.target.value)}
                         /> */}
                         <CampoNumero
-  className="compact-input hl-venta-input"
-  value={cuTotalVenta.toFixed(2)}
-  onChange={(v) => updateItem(cat, i, "precio", v)}
-/>
+                          className="compact-input hl-venta-input"
+                          value={cuTotalVenta.toFixed(2)}
+                          onChange={(v) => updateItem(cat, i, "precio", v)}
+                        />
                       </td>
                       {!showCols && celdaMargenPct}
                       <td className="total-cell" style={estiloCelda(COLORES.venta.cell)}>
@@ -1945,10 +2003,10 @@ function ItemsCard({ title, cat, items, catalogItems, addItem, addCustomItem, re
                           onChange={(e) => updateItem(cat, i, "total_venta", e.target.value)}
                         /> */}
                         <CampoNumero
-  className="compact-input bold-input"
-  value={cTotalVenta.toFixed(2)}
-  onChange={(v) => updateItem(cat, i, "total_venta", v)}
-/>
+                          className="compact-input bold-input"
+                          value={cTotalVenta.toFixed(2)}
+                          onChange={(v) => updateItem(cat, i, "total_venta", v)}
+                        />
                       </td>
 
                       {/* MARGEN (2) */}
