@@ -4154,3 +4154,22 @@ input[placeholder^="Escribe para buscar"]:focus {
   .inv-grid-prov .inv-c-ruc { grid-area: ruc; }
   .inv-grid-prov .inv-c-tel { grid-area: tel; text-align: right; }
 }
+.sidebar-brand-icon {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+.sidebar-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}

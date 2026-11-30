@@ -35,7 +35,7 @@ const hasActiveChild = (item, pathname) =>
 
 export default function Layout({ children }) {
   const { logout, user } = useAuth();
-    const NAV_ITEMS = getNavItems();   // ← esta línea falta
+  const NAV_ITEMS = getNavItems();   // ← esta línea falta
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const today = new Date().toLocaleDateString('es-PE', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -94,11 +94,15 @@ export default function Layout({ children }) {
       <aside id="app-sidebar" className="sidebar">
         <div className="sidebar-brand">
           <div className="sidebar-brand-icon">
-            <ShieldCheck size={20} color="#fff" />
+            <img
+              src="/public/apple-touch-icon.png"
+              alt="Logo CaptusTec"
+              className="sidebar-logo"
+            />
           </div>
           <div className="sidebar-brand-text">
             <h2>CaptusTec</h2>
-            <p>Panel interno</p>
+            <p>Administrador</p>
           </div>
           <button
             type="button"
