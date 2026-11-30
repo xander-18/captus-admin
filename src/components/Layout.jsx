@@ -4,7 +4,7 @@ import { Calendar, LogOut, ShieldCheck, Menu, X, ChevronDown } from 'lucide-reac
 import { useAuth } from '../context/AuthContext';
 // import NAV_ITEMS from '../menu';
 import getNavItems from '../menu';
-import Logo from '../assets/logoCaptus.png';
+import Logo from "../assets/LogoCaptus.png";
 // Desde 1024px el menú queda acoplado a la izquierda; por debajo es un cajón.
 const DESKTOP = '(min-width: 1024px)';
 const isDesktop = () => window.matchMedia(DESKTOP).matches;
