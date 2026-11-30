@@ -44,7 +44,7 @@ import { useNavigate } from "react-router-dom";
 import { Receipt } from "lucide-react";
 import { postRecibo } from "../../api";
 import { reciboDesdeCotizacion } from "../../utils/recibos";
-
+import useAtajosEditor from "../../utils/useAtajosEditor";
 const RUTA_COBRAR = "/cobrar";
 
 const CUSTOM_OPTION = "__custom__";
@@ -220,6 +220,45 @@ const fechaCorta = (iso) => {
 };
 
 // ---------------------------------------------------------------------------
+// BORRADOR LOCAL: copia en el navegador de lo que aún no se guardó en el servidor.
+// Si se cierra la pestaña, se cae el internet o falla el servidor, nada se pierde.
+// ---------------------------------------------------------------------------
+const BORRADORES_KEY = "cotizaciones_borradores_v1";
+const leerBorradores = () => {
+  try { return JSON.parse(localStorage.getItem(BORRADORES_KEY) || "{}") || {}; } catch { return {}; }
+};
+const escribirBorradores = (o) => {
+  try {
+    if (Object.keys(o).length) localStorage.setItem(BORRADORES_KEY, JSON.stringify(o));
+    else localStorage.removeItem(BORRADORES_KEY);
+  } catch { /* modo privado o sin espacio: no rompe nada */ }
+};
+const ponerBorrador = (q, base) =>
+  escribirBorradores({ ...leerBorradores(), [q.id]: { quote: q, base, ts: Date.now() } });
+const quitarBorrador = (id) => {
+  const o = leerBorradores();
+  delete o[id];
+  escribirBorradores(o);
+};
+const fechaHora = (ts) =>
+  new Date(ts).toLocaleString("es-PE", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+
+// Montos escritos pero sin «Confirmar»: no suman al total ni salen en el PDF.
+const pendientesDeConfirmar = (q) => {
+  const p = [];
+  if ((q.laborModo || "total") === "total" && q.laborValue > 0 && q.laborApproval !== "approved") p.push("Instalación");
+  if (q.transporte?.required && q.transporte.value > 0 && q.transporte.approval !== "approved") p.push("Transporte");
+  if (q.certificado?.required && q.certificado.value > 0 && q.certificado.approval !== "approved") p.push("Certificado");
+  return p;
+};
+
+const errGuardar = (e) =>
+  alert(
+    "No se pudo guardar: " + e.message +
+    "\n\nNo se perdió nada: tu trabajo queda protegido en este navegador. Revisa tu conexión e intenta de nuevo."
+  );
+
+// ---------------------------------------------------------------------------
 // CAMPO DE TEXTO. Por defecto solo limpia espacios al salir del campo.
 // Con normalizar={true} además corrige mayúsculas/minúsculas.
 // ---------------------------------------------------------------------------
@@ -278,6 +317,14 @@ export default function CotizacionesApp() {
   const [errorLista, setErrorLista] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [quote, setQuote] = useState(blankQuote());
+  // Cómo estaba la cotización al abrirla o al guardarla: sirve para saber si hay cambios sin guardar.
+  const [base, setBase] = useState(() => JSON.stringify(quote));
+  // Borradores guardados en este navegador (cambios que no llegaron al servidor).
+  const [borradores, setBorradores] = useState(leerBorradores);
+  const quoteRef = useRef(quote);
+  quoteRef.current = quote;
+  const enCurso = useRef(false);            // bloqueo síncrono contra doble clic en Guardar
+  const registrados = useRef(new Set());    // productos nuevos ya enviados al catálogo (evita duplicados)
   // Catálogo (productos) y kits: ya NO vienen de un archivo estático ni de localStorage.
   // Se cargan desde la misma base de datos que alimenta la pantalla de administración
   // del catálogo (src/pages/Catalogo.jsx → /api/catalogo), así nadie tiene que copiar
@@ -354,7 +401,8 @@ export default function CotizacionesApp() {
         if (it.pid || !nombre || !(it.precio > 0)) continue;
 
         const k = `${cat}:${clave(nombre)}`;
-        if (vistos.has(k)) continue;
+        // `registrados` evita crearlo dos veces si se guarda otra vez antes de que el catálogo recargue
+        if (vistos.has(k) || registrados.current.has(k)) continue;
         vistos.add(k);
 
         // Si ya existe en el catálogo (sin importar mayúsculas ni tildes), no se hace nada
@@ -368,6 +416,7 @@ export default function CotizacionesApp() {
             precio: it.precio,
             marca: "Nuevos",
           });
+          registrados.current.add(k);
           huboNuevos = true;
         } catch (e) {
           console.error("No se pudo registrar el producto en el catálogo:", e);
@@ -455,14 +504,45 @@ export default function CotizacionesApp() {
     }
   };
 
-  const newQuote = () => {
-    setQuote(blankQuote());
+  // Abre una cotización en el editor y recuerda cómo estaba (para detectar cambios sin guardar).
+  const abrirEnEditor = (q) => {
+    reiniciar(q);
+    setQuote(q);
+    setBase(JSON.stringify(q));
     setView("editor");
+
+  };
+  // Cambia campos de la cotización abierta sin pisar lo demás.
+  const aplicarCampos = (patch) => setQuote((cur) => ({ ...cur, ...patch }));
+
+  const newQuote = () => {
+    abrirEnEditor(blankQuote());
     setKitOpen(true);
   };
+
+  // Recupera los cambios que quedaron guardados en este navegador.
+  const recuperar = (id) => {
+    const d = leerBorradores()[id];
+    if (!d) return;
+    const q = aseguraGarantia(d.quote);
+    reiniciar(q);
+    setQuote(q);
+    setBase(d.base);
+    setView("editor");
+    setPreview(null);
+  };
+
+  const descartar = (id) => {
+    if (!window.confirm("¿Descartar estos cambios sin guardar? No se podrán recuperar.")) return;
+    quitarBorrador(id);
+    setBorradores(leerBorradores());
+  };
+
   const openQuote = (id) => {
+    // Si hay cambios sin guardar de esta cotización, se abren esos (nunca la versión vieja)
+    if (leerBorradores()[id]) return recuperar(id);
     const q = quotes.find((x) => x.id === id);
-    if (q) { setQuote(aseguraGarantia(q)); setView("editor"); setPreview(null); }
+    if (q) { abrirEnEditor(aseguraGarantia(q)); setPreview(null); }
   };
 
   // Guarda en el servidor y devuelve la cotización con su número asignado.
@@ -485,37 +565,64 @@ export default function CotizacionesApp() {
     try {
       await registrarProductosNuevos(q);
       const saved = await putCotizacion(normalizarCotizacion(q));
+      if (!saved?.id) throw new Error("El servidor no confirmó el guardado");
       setQuotes((prev) =>
         prev.some((x) => x.id === saved.id) ? prev.map((x) => (x.id === saved.id ? saved : x)) : [saved, ...prev]
       );
+
+      // Si es la cotización abierta en el editor: se conserva lo que el usuario escribió
+      // mientras se guardaba; el editor solo recibe el número que asignó el servidor.
+      if (quoteRef.current.id === saved.id) {
+        const numero = saved.numero ?? q.numero;
+        const instantanea = JSON.stringify({ ...q, numero });
+        setQuote((cur) => (cur.id === saved.id ? { ...cur, numero } : cur));
+        setBase(instantanea);
+        // Si no escribió nada nuevo durante el guardado, el borrador local ya no hace falta
+        if (JSON.stringify({ ...quoteRef.current, numero }) === instantanea) quitarBorrador(saved.id);
+      }
       return saved;
     } finally {
       setGuardando(false);
     }
   };
 
+  // Descarga directa desde la lista: un clic, sin preguntas
+  const descargarPDF = async (q) => {
+    setExportandoPDF("Preparando PDF…");
+    try {
+      await exportarPDF(q, calcularResumen(q), catalog);
+      setAviso("PDF descargado");
+    } catch (e) {
+      alert("No se pudo generar el PDF: " + e.message);
+    } finally {
+      setExportandoPDF(null);
+    }
+  };
+
+
   // Una cotización nueva y vacía no se guarda (no gasta número)
   const estaVaciaYNueva = () =>
     !quotes.some((x) => x.id === quote.id) && summary.nItems === 0 && !quote.cliente && !quote.proyecto;
 
   const guardarYVolver = async () => {
-    if (estaVaciaYNueva()) return setView("list");
+    if (estaVaciaYNueva()) { quitarBorrador(quote.id); return setView("list"); }
     try {
       await guardar();
       setView("list");
     } catch (e) {
-      alert("No se pudo guardar: " + e.message);
+      errGuardar(e);
     }
   };
 
   // Botón GUARDAR: guarda en el sistema y, si hay una carpeta compartida configurada,
   // deja también el PDF ahí (sin diálogo "Guardar como"). Sin carpeta, solo guarda en el sistema.
   const guardarManual = async () => {
-    if (guardando || exportandoPDF) return;
+    if (enCurso.current || guardando || exportandoPDF) return;
     if (estaVaciaYNueva()) {
       setAviso("Agrega un cliente, un proyecto o algún equipo antes de guardar");
       return;
     }
+    enCurso.current = true; // bloqueo inmediato: un segundo clic no puede entrar
 
     // El permiso de la carpeta exige un clic reciente: se pide ANTES de ir al servidor.
     let carpeta = null;
@@ -523,7 +630,6 @@ export default function CotizacionesApp() {
 
     try {
       const saved = await guardar();
-      setQuote(saved); // trae el número asignado
       if (!carpeta) { setAviso("Cotización guardada"); return; }
 
       setExportandoPDF("Guardando PDF en la carpeta compartida…");
@@ -537,8 +643,9 @@ export default function CotizacionesApp() {
         );
       }
     } catch (e) {
-      alert("No se pudo guardar: " + e.message);
+      errGuardar(e);
     } finally {
+      enCurso.current = false;
       setExportandoPDF(null);
     }
   };
@@ -551,22 +658,21 @@ export default function CotizacionesApp() {
     if (!orig) return;
     try {
       const copia = await guardar(duplicarCotizacion(orig));
-      setQuote(aseguraGarantia(copia));
+      abrirEnEditor(aseguraGarantia(copia));
       setPreview(null);
-      setView("editor");
     } catch (e) {
       alert("No se pudo duplicar: " + e.message);
     }
   };
 
-  // Exportar: guarda primero (así tiene número) y descarga, o guarda directo en la carpeta
+  // Exportar: guarda primero (así tiene número) y , o guarda directo en la carpeta
   // compartida configurada (ver ModalesCotizacion/ExportModal), "<correlativo> - <nombre>.pdf".
   // Mientras se genera el PDF se muestra un loader a pantalla completa.
   const confirmarExport = async (nombre, usarCarpeta) => {
     setExportandoPDF("Exportando PDF…");
     try {
       const saved = await guardar({ ...exportando, nombreArchivo: nombre });
-      if (quote.id === saved.id) setQuote(saved);
+      if (quoteRef.current.id === saved.id) aplicarCampos({ nombreArchivo: nombre });
       const resumen = calcularResumen(saved);
       if (usarCarpeta) {
         const r = await exportarPDFConCarpeta(saved, resumen, catalog);
@@ -578,7 +684,7 @@ export default function CotizacionesApp() {
       }
       setExportando(null);
     } catch (e) {
-      alert("No se pudo guardar la cotización: " + e.message);
+      errGuardar(e);
     } finally {
       setExportandoPDF(null);
     }
@@ -687,7 +793,8 @@ export default function CotizacionesApp() {
     const next = STATUS_NEXT[quote.status];
     if (!next) return;
     try {
-      setQuote(await guardar({ ...quote, status: next }));
+      await guardar({ ...quote, status: next });
+      aplicarCampos({ status: next });
     } catch (e) {
       alert("No se pudo guardar el cambio de estado: " + e.message);
     }
@@ -705,6 +812,31 @@ export default function CotizacionesApp() {
 
   const summary = useMemo(() => calcularResumen(quote), [quote]);
 
+  // ¿Hay cambios sin guardar? (solo cuenta dentro del editor)
+  const actual = useMemo(() => JSON.stringify(quote), [quote]);
+  const sucio = view === "editor" && actual !== base;
+  const pendientes = useMemo(() => pendientesDeConfirmar(quote), [quote]);
+
+  // Copia de seguridad: mientras haya cambios sin guardar, también quedan en el navegador
+  useEffect(() => {
+    if (view !== "editor") return;
+    if (sucio) ponerBorrador(quote, base);
+    else quitarBorrador(quote.id);
+  }, [view, sucio, actual, base]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Al volver a la lista, se refresca el aviso de borradores
+  useEffect(() => {
+    if (view === "list") setBorradores(leerBorradores());
+  }, [view]);
+
+  // Cerrar la pestaña o recargar con cambios sin guardar: el navegador pide confirmar
+  useEffect(() => {
+    if (!sucio) return;
+    const avisar = (e) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", avisar);
+    return () => window.removeEventListener("beforeunload", avisar);
+  }, [sucio]);
+
   // Lista filtrada: busca en número, cliente, proyecto, RUC, dirección, kit y en cada producto.
   const toks = useMemo(() => tokens(busqueda), [busqueda]);
   const filtradas = useMemo(
@@ -718,6 +850,15 @@ export default function CotizacionesApp() {
   const vacia = summary.nItems === 0;
   const puedeAvanzar = (PUEDE_AVANZAR[quote.status] || []).includes(role);
   const ocupado = guardando || !!exportandoPDF;
+
+  const { reiniciar } = useAtajosEditor({
+    quote,
+    setQuote,
+    enEditor: view === "editor",
+    bloqueado: !!(kitOpen || preview || exportando || exportandoPDF),
+    onGuardar: guardarManual,
+    onAviso: setAviso,
+  });
 
   return (
     <div className="app-root">
@@ -734,6 +875,11 @@ export default function CotizacionesApp() {
             <span className="page-title">
               {view === "list" ? "Cotizaciones" : quote.proyecto || "Nueva cotización"}
             </span>
+            {view === "editor" && (sucio || quote.numero) && (
+              <span className={`save-state ${sucio ? "pendiente" : "ok"}`}>
+                {guardando ? "Guardando…" : sucio ? "● Sin guardar" : "✓ Guardado"}
+              </span>
+            )}
           </div>
 
           <div className="topbar-right">
@@ -753,10 +899,20 @@ export default function CotizacionesApp() {
                       {STATUS_BTN[quote.status]}
                     </button>
                   )}
-                  <button className="btn" onClick={guardarManual} disabled={ocupado} title="Guardar la cotización (y el PDF en la carpeta compartida, si está configurada)">
+                  <button className={`btn ${sucio ? "btn-primary" : ""}`} onClick={guardarManual} disabled={ocupado} title="Guardar la cotización (y el PDF en la carpeta compartida, si está configurada)">
                     <Save size={16} /> {guardando ? "Guardando…" : "Guardar"}
                   </button>
-                  <button className="btn" onClick={() => setExportando(quote)} disabled={ocupado}>
+                  <button
+                    className="btn"
+                    disabled={ocupado}
+                    onClick={() => {
+                      if (
+                        pendientes.length &&
+                        !window.confirm(`Falta confirmar: ${pendientes.join(", ")}.\nEse monto NO saldrá en el PDF. ¿Exportar de todos modos?`)
+                      ) return;
+                      setExportando(quote);
+                    }}
+                  >
                     <FileDown size={16} /> Exportar
                   </button>
                   {quote.status === "ganada" && (
@@ -765,7 +921,7 @@ export default function CotizacionesApp() {
                       disabled={ocupado}
                       onClick={async () => {
                         try { generarRecibo(await guardar()); }
-                        catch (e) { alert("No se pudo guardar: " + e.message); }
+                        catch (e) { errGuardar(e); }
                       }}
                     >
                       <Receipt size={16} /> Generar recibo
@@ -781,6 +937,17 @@ export default function CotizacionesApp() {
           {/* LISTA */}
           {view === "list" && (
             <div id="viewList">
+              {/* Cambios que no llegaron al servidor (cerraron la pestaña, se cayó la red, etc.) */}
+              {Object.entries(borradores).map(([id, d]) => (
+                <div key={id} className="alert-box alert-warning" style={{ margin: "12px 24px 0", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                  <span style={{ flex: "1 1 240px" }}>
+                    <b>Cambios sin guardar</b> · {d.quote.numero || "Cotización nueva"} · {d.quote.cliente || d.quote.proyecto || "sin cliente"} · {fechaHora(d.ts)}
+                  </span>
+                  <button className="btn btn-primary" onClick={() => recuperar(id)}>Recuperar</button>
+                  <button className="btn" onClick={() => descartar(id)}>Descartar</button>
+                </div>
+              ))}
+
               <div className="list-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                 <span className="list-title">Todas las cotizaciones</span>
                 <div style={{ position: "relative", flex: "1 1 280px", maxWidth: 460 }}>
@@ -911,6 +1078,14 @@ export default function CotizacionesApp() {
                               >
                                 <Copy size={14} /> Crear copia
                               </button>
+                              <button
+                                className="btn-row"
+                                title="Descargar esta cotización en PDF"
+                                onClick={() => descargarPDF(row)}
+                                disabled={ocupado}
+                              >
+                                <FileDown size={14} /> Descargar
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -926,6 +1101,13 @@ export default function CotizacionesApp() {
           {view === "editor" && (
             <div id="viewEditor">
               <div className="editor">
+                {/* Montos escritos pero sin confirmar: no suman al total ni salen en el PDF */}
+                {pendientes.length > 0 && (
+                  <div className="alert-box alert-warning">
+                    Falta pulsar «Confirmar» en: <b>{pendientes.join(", ")}</b>. Mientras no se confirme, ese monto no suma al total ni sale en el PDF.
+                  </div>
+                )}
+
                 {/* Datos del cliente */}
                 <div className="card">
                   <div className="card-title card-title-block">Datos del cliente</div>

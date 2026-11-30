@@ -1,12 +1,12 @@
-import { Shield, LayoutGrid, KeyRound, UserCog, User } from 'lucide-react';
+import { ShoppingCart, FileText, Receipt, Boxes,DollarSign } from 'lucide-react';
 
 const ventas = {
   label: 'Ventas',
-  icon: Shield,
+  icon: ShoppingCart,
   children: [
-    { to: '/cotizaciones',     icon: LayoutGrid, label: 'Cotizaciones' },
-    { to: '/cobrar',     icon: LayoutGrid, label: 'Cuentas por cobrar' },
-    { to: '/almacen',     icon: LayoutGrid, label: 'Inventario' },
+    { to: '/cotizaciones', icon: FileText, label: 'Cotizaciones' },
+    { to: '/cobrar',       icon: DollarSign,  label: 'Cuentas por cobrar' },
+    { to: '/almacen',      icon: Boxes,    label: 'Inventario' },
   ],
 };
 

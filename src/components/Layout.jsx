@@ -4,6 +4,7 @@ import { Calendar, LogOut, ShieldCheck, Menu, X, ChevronDown } from 'lucide-reac
 import { useAuth } from '../context/AuthContext';
 // import NAV_ITEMS from '../menu';
 import getNavItems from '../menu';
+import Logo from '../assets/logoCaptus.png';
 // Desde 1024px el menú queda acoplado a la izquierda; por debajo es un cajón.
 const DESKTOP = '(min-width: 1024px)';
 const isDesktop = () => window.matchMedia(DESKTOP).matches;
@@ -95,7 +96,7 @@ export default function Layout({ children }) {
         <div className="sidebar-brand">
           <div className="sidebar-brand-icon">
             <img
-              src="/public/apple-touch-icon.png"
+              src={Logo}
               alt="Logo CaptusTec"
               className="sidebar-logo"
             />

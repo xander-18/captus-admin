@@ -3,9 +3,9 @@
 // o directo aquí con "Nuevo recibo" (servicios o productos sin cotización).
 // Aquí se registran abonos, adicionales y descuentos (lo que cambia después) y se descarga el PDF.
 // El Total original del recibo no se modifica: adicionales y descuentos van aparte y se comparan con lo abonado.
-import React, { useState, useEffect, useMemo,useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { ArrowLeft, Search, X, FileDown, Plus, Trash2, Check } from "lucide-react";
+import { ArrowLeft, Search, X, FileDown, Plus, Trash2, Check, Eye } from "lucide-react";
 import { getRecibos, postRecibo, postAbono, deleteAbono, postLinea, deleteLinea, getCatalogo } from "../../api";
 import { exportarRecibo } from "../../utils/exportarRecibo";
 import {
@@ -35,6 +35,8 @@ export default function Cobrar() {
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState("todos");
   const [aviso, setAviso] = useState("");
+  const [previewId, setPreviewId] = useState(null); // recibo que se está viendo
+  const [pdfId, setPdfId] = useState(null); // recibo cuyo PDF se está generando
 
   const cargar = () => {
     setCargando(true);
@@ -56,6 +58,7 @@ export default function Cobrar() {
     setRecibos((prev) => (prev.some((x) => x.id === r.id) ? prev.map((x) => (x.id === r.id ? r : x)) : [r, ...prev]));
 
   const sel = recibos.find((r) => r.id === selId) || null;
+  const previewRecibo = recibos.find((r) => r.id === previewId) || null;
 
   const filas = useMemo(() => {
     const q = clave(busqueda);
@@ -73,11 +76,16 @@ export default function Cobrar() {
     [recibos]
   );
 
+  // Descarga directa: un clic y baja el PDF
   const descargar = async (r) => {
+    setPdfId(r.id);
     try {
       await exportarRecibo(r);
+      setAviso("PDF descargado");
     } catch (e) {
       alert("No se pudo generar el PDF: " + e.message);
+    } finally {
+      setPdfId(null);
     }
   };
 
@@ -104,8 +112,8 @@ export default function Cobrar() {
           <div className="topbar-right">
             <div className="topbar-actions">
               {sel && (
-                <button className="btn btn-primary" onClick={() => descargar(sel)}>
-                  <FileDown size={16} /> Descargar PDF
+                <button className="btn btn-primary" onClick={() => descargar(sel)} disabled={pdfId !== null}>
+                  <FileDown size={16} /> {pdfId === sel.id ? "Generando…" : "Descargar PDF"}
                 </button>
               )}
               {!sel && !nuevo && (
@@ -192,7 +200,7 @@ export default function Cobrar() {
                       <th>Abonado</th>
                       <th>Restante</th>
                       <th>Fecha</th>
-                      <th></th>
+                      <th className="th-acciones">Acciones</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -217,10 +225,24 @@ export default function Cobrar() {
                           {fmt(c.restante)}
                         </td>
                         <td data-label="Fecha" className="cell-muted">{dmy(r.fecha)}</td>
-                        <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap", textAlign: "right" }}>
-                          <button className="btn" title="Descargar PDF" onClick={() => descargar(r)}>
-                            <FileDown size={14} />
-                          </button>
+                        <td className="cell-actions" onClick={(e) => e.stopPropagation()}>
+                          <div className="row-actions">
+                            <button
+                              className="btn-row"
+                              title="Ver cómo quedará el recibo"
+                              onClick={() => setPreviewId(r.id)}
+                            >
+                              <Eye size={14} /> Vista previa
+                            </button>
+                            <button
+                              className="btn-row"
+                              title="Descargar este recibo en PDF"
+                              onClick={() => descargar(r)}
+                              disabled={pdfId !== null}
+                            >
+                              <FileDown size={14} /> {pdfId === r.id ? "Generando…" : "Descargar PDF"}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -234,11 +256,11 @@ export default function Cobrar() {
           {nuevo && (
             <NuevoRecibo
               onCancelar={() => setNuevo(false)}
-              onCreado={(r) => {
+              onCreado={(r, msg) => {
                 reemplazar(r);
                 setNuevo(false);
                 setSelId(r.id);
-                setAviso("Recibo creado");
+                setAviso(msg || "Recibo creado");
               }}
             />
           )}
@@ -246,6 +268,15 @@ export default function Cobrar() {
           {/* ───────── DETALLE ───────── */}
           {sel && <ReciboDetalle recibo={sel} onChange={reemplazar} onAviso={setAviso} />}
         </div>
+
+        {previewRecibo && (
+          <PreviewRecibo
+            recibo={previewRecibo}
+            onClose={() => setPreviewId(null)}
+            onDescargar={descargar}
+            generando={pdfId !== null}
+          />
+        )}
 
         {aviso && (
           <div
@@ -263,9 +294,8 @@ export default function Cobrar() {
 }
 
 // ---------------------------------------------------------------------------
-// Recibo directo: sin cotización. Se escriben los conceptos (cantidad × costo unitario).
-// ---------------------------------------------------------------------------
 // Recibo directo: sin cotización. Se escriben (o se traen del catálogo) los conceptos.
+// ---------------------------------------------------------------------------
 const nuevaLinea = () => ({ id: Math.random().toString(36).slice(2), nombre: "", qty: "1", precio: "" });
 const num = (v) => parseFloat(v) || 0;
 const esDecimal = (v) => /^\d*\.?\d*$/.test(v);
@@ -559,7 +589,7 @@ function NuevoRecibo({ onCreado, onCancelar }) {
             {productos.length > 0 && (
               <>
                 <button ref={catRef} className="add-btn secondary" onClick={() => setVerCatalogo((v) => !v)}>
-                  <Search size={14} /> Agregar del catálogo
+                  <Search size={14} /> Agregar producto del catálogo
                 </button>
                 {verCatalogo && (
                   <BuscadorProductos
@@ -641,6 +671,9 @@ function NuevoRecibo({ onCreado, onCancelar }) {
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// DETALLE de un recibo: abonos, adicionales y descuentos
 // ---------------------------------------------------------------------------
 function ReciboDetalle({ recibo, onChange, onAviso }) {
   const c = calcRecibo(recibo);
@@ -1116,6 +1149,119 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
           <div className="alert-box alert-success"><Check size={16} /> Recibo pagado por completo.</div>
         )}
       </aside>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// VISTA PREVIA: el recibo tal como se lee, sin editar nada
+// ---------------------------------------------------------------------------
+function TablaVista({ titulo, lineas, restar = false }) {
+  if (!lineas.length) return null;
+  let g = null;
+  const filas = [];
+  lineas.forEach((l, i) => {
+    if (l.grupo && l.grupo !== g && !EXTRAS.includes(l.grupo)) {
+      filas.push(<tr key={`g${i}`}><td colSpan={4} style={{ fontWeight: 700 }}>{l.grupo}</td></tr>);
+    }
+    g = l.grupo || null;
+    filas.push(
+      <tr key={i}>
+        <td>{l.nombre}</td>
+        <td style={{ textAlign: "right" }}>{l.qty}</td>
+        <td style={{ textAlign: "right" }}>{l.precio.toFixed(2)}</td>
+        <td style={{ textAlign: "right", fontWeight: 600 }}>{restar ? "-" : ""}{l.subtotal.toFixed(2)}</td>
+      </tr>
+    );
+  });
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <div className="block-label">{titulo}</div>
+      <div className="items-scroll">
+        <table className="items-table" style={{ minWidth: 420 }}>
+          <thead>
+            <tr>
+              <th>CONCEPTO</th>
+              <th style={{ textAlign: "right" }}>CANT</th>
+              <th style={{ textAlign: "right" }}>COSTO</th>
+              <th style={{ textAlign: "right" }}>SUBTOTAL</th>
+            </tr>
+          </thead>
+          <tbody>{filas}</tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function PreviewRecibo({ recibo, onClose, onDescargar, generando }) {
+  const c = calcRecibo(recibo);
+  const est = ESTADO_RECIBO[c.estado];
+  const lineas = recibo.lineas || [];
+  const originales = lineas.filter((l) => !EXTRAS.includes(l.grupo));
+  const cambios = lineas.filter((l) => l.grupo === GRUPO_CAMBIOS);
+  const descuentos = lineas.filter((l) => l.grupo === GRUPO_DESCUENTOS);
+  const abonos = recibo.abonos || [];
+
+  return (
+    <div className="kp-overlay" onClick={onClose}>
+      <div className="kp-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="kp-header">
+          <span className="kp-title">Recibo {recibo.numero}</span>
+          <button className="kp-close" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
+        </div>
+
+        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 16 }}>
+          <div style={{ fontSize: 13, lineHeight: 1.7, marginBottom: 16 }}>
+            <div><b>{recibo.cliente || "Sin cliente"}</b>{recibo.ruc ? ` · ${recibo.ruc}` : ""}</div>
+            {recibo.direccion && <div>{recibo.direccion}</div>}
+            {recibo.proyecto && <div>{recibo.proyecto}</div>}
+            <div style={{ color: "#64748b" }}>
+              {dmy(recibo.fecha)}{recibo.cotizacionNumero ? ` · Cotización ${recibo.cotizacionNumero}` : ""}
+            </div>
+          </div>
+
+          <TablaVista titulo="Detalle" lineas={originales} />
+          <TablaVista titulo="Adicionales" lineas={cambios} />
+          <TablaVista titulo="Descuentos" lineas={descuentos} restar />
+
+          {abonos.length > 0 && (
+            <div style={{ marginBottom: 16 }}>
+              <div className="block-label">Abonos</div>
+              <div className="items-scroll">
+                <table className="items-table" style={{ minWidth: 420 }}>
+                  <thead>
+                    <tr><th>FECHA</th><th>BANCO</th><th style={{ textAlign: "right" }}>MONTO</th></tr>
+                  </thead>
+                  <tbody>
+                    {abonos.map((a) => (
+                      <tr key={a.id}>
+                        <td>{dmy(a.fecha)}</td>
+                        <td>{a.banco}</td>
+                        <td style={{ textAlign: "right", fontWeight: 600 }}>{fmt(a.monto)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="kp-resumen">
+            <div><span>Estado</span><span className={`status-badge ${est.clase}`}>{est.label}</span></div>
+            <div><span>Total</span><strong>{fmt(c.totalFinal)}</strong></div>
+            <div><span>Abonado</span><strong>{fmt(c.abonado)}</strong></div>
+            <div><span>Restante</span><strong className={c.restante > 0 ? "kp-danger" : "kp-ok"}>{fmt(c.restante)}</strong></div>
+          </div>
+        </div>
+
+        <div className="kp-actions" style={{ padding: "12px 16px", borderTop: "1px solid #e2e8f0" }}>
+          <button className="kp-btn kp-btn-primary" onClick={() => onDescargar(recibo)} disabled={generando}>
+            {generando ? "Generando…" : "Descargar PDF"}
+          </button>
+          <button className="kp-btn" onClick={onClose}>Cerrar</button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -4173,3 +4173,6 @@ input[placeholder^="Escribe para buscar"]:focus {
   object-fit: contain;
   display: block;
 }
+.app-root .save-state { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: var(--radius-pill); white-space: nowrap; flex-shrink: 0; }
+.app-root .save-state.pendiente { background: var(--warning-bg); color: var(--warning-text); border: 1px solid var(--warning-border); }
+.app-root .save-state.ok { background: var(--success-bg); color: var(--success-text); border: 1px solid var(--success-border); }
