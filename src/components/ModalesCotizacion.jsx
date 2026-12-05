@@ -51,8 +51,14 @@ export function PreviewModal({ quote, summary, catalog, onClose, onEdit, onDupli
             </div>
           </div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <button className="btn" onClick={() => onEdit(quote.id)}><Pencil size={14} /> Editar</button>
-            <button className="btn" onClick={() => onDuplicate(quote.id)}><Copy size={14} /> Duplicar</button>
+            {/* <button className="btn" onClick={() => onEdit(quote.id)}><Pencil size={14} /> Editar</button>
+            <button className="btn" onClick={() => onDuplicate(quote.id)}><Copy size={14} /> Duplicar</button> */}
+            {onEdit && (
+  <button className="btn" onClick={() => onEdit(quote.id)}><Pencil size={14} /> Editar</button>
+)}
+{onDuplicate && (
+  <button className="btn" onClick={() => onDuplicate(quote.id)}><Copy size={14} /> Duplicar</button>
+)}
             <button className="btn btn-primary" onClick={() => onExport(quote)}><FileDown size={14} /> Descargar PDF</button>
             <button className="btn" onClick={onClose} aria-label="Cerrar"><X size={14} /></button>
           </div>

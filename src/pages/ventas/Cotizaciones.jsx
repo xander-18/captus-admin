@@ -42,7 +42,7 @@ import { Select, MenuItem, Box } from "@mui/material";
 
 import { useNavigate } from "react-router-dom";
 import { Receipt } from "lucide-react";
-import { postRecibo } from "../../api";
+import { postRecibo, syncReciboDeCotizacion } from "../../api";
 import { reciboDesdeCotizacion } from "../../utils/recibos";
 import useAtajosEditor from "../../utils/useAtajosEditor";
 const RUTA_COBRAR = "/cobrar";
@@ -340,6 +340,8 @@ export default function CotizacionesApp() {
   const [exportandoPDF, setExportandoPDF] = useState(null); // texto del loader mientras se genera el PDF, o null
   const [aviso, setAviso] = useState("");           // mensaje breve de confirmación (toast)
 
+  const [filtroEstado, setFiltroEstado] = useState("todas"); // "todas" | borrador | revision | ... | ganada
+
   const navigate = useNavigate();
 
   const generarRecibo = async (q) => {
@@ -569,6 +571,17 @@ export default function CotizacionesApp() {
       setQuotes((prev) =>
         prev.some((x) => x.id === saved.id) ? prev.map((x) => (x.id === saved.id ? saved : x)) : [saved, ...prev]
       );
+
+      if (saved.status === "ganada") {
+        try {
+          await syncReciboDeCotizacion(
+            saved.id,
+            reciboDesdeCotizacion(saved, calcularResumen(saved), catalog, TITULO_AC[plantillaDe(saved)])
+          );
+        } catch (e) {
+          console.error("No se pudo actualizar el recibo:", e); // no bloquea el guardado
+        }
+      }
 
       // Si es la cotización abierta en el editor: se conserva lo que el usuario escribió
       // mientras se guardaba; el editor solo recibe el número que asignó el servidor.
@@ -839,10 +852,36 @@ export default function CotizacionesApp() {
 
   // Lista filtrada: busca en número, cliente, proyecto, RUC, dirección, kit y en cada producto.
   const toks = useMemo(() => tokens(busqueda), [busqueda]);
-  const filtradas = useMemo(
-    () => quotes.filter((q) => coincide(q, toks, catalog)),
-    [quotes, toks, catalog]
-  );
+
+
+  // const filtradas = useMemo(
+  //   () => quotes.filter((q) => coincide(q, toks, catalog)),
+  //   [quotes, toks, catalog]
+  // );
+
+
+const filtradas = useMemo(
+  () =>
+    quotes.filter(
+      (q) =>
+        (filtroEstado === "todas" || q.status === filtroEstado) &&
+        coincide(q, toks, catalog)
+    ),
+  [quotes, toks, catalog, filtroEstado]
+);
+
+// Conteo por estado para mostrarlo en los chips (sobre todas, sin filtrar)
+const conteoEstados = useMemo(() => {
+  const c = { todas: quotes.length };
+  quotes.forEach((q) => { c[q.status] = (c[q.status] || 0) + 1; });
+  return c;
+}, [quotes]);
+
+// Total vendido de lo que se está viendo (útil con el filtro "Ganadas")
+const totalFiltrado = useMemo(
+  () => filtradas.reduce((a, q) => a + calcularResumen(q).ventaTotal, 0),
+  [filtradas]
+);
 
   const p = plantillaDe(quote);
   const esKit = p !== "simple";
@@ -970,6 +1009,43 @@ export default function CotizacionesApp() {
                   )}
                 </div>
               </div>
+<div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", padding: "10px 24px 0" }}>
+  {[["todas", "Todas"], ...Object.entries(STATUS_LABELS)].map(([k, label]) => {
+    const activo = filtroEstado === k;
+    const c = STATUS_COLORS[k];
+    return (
+      <button
+        key={k}
+        onClick={() => setFiltroEstado(k)}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          padding: "5px 12px",
+          borderRadius: 999,
+          fontSize: 12,
+          fontWeight: 700,
+          cursor: "pointer",
+          fontFamily: "inherit",
+          border: activo ? `1.5px solid ${c?.dot || "#4f46e5"}` : "1.5px solid #e2e8f0",
+          background: activo ? (c?.bg || "#eef2ff") : "#fff",
+          color: activo ? (c?.fg || "#3730a3") : "#475569",
+        }}
+      >
+        {c && <span style={{ width: 8, height: 8, borderRadius: "50%", background: c.dot }} />}
+        {label}
+        <span style={{ opacity: 0.7, fontWeight: 600 }}>{conteoEstados[k] || 0}</span>
+      </button>
+    );
+  })}
+
+  {filtroEstado === "ganada" && filtradas.length > 0 && (
+    <span style={{ marginLeft: "auto", fontSize: 13, color: "#14532d", fontWeight: 700 }}>
+      {filtradas.length} vendidas · {fmt(totalFiltrado)}
+    </span>
+  )}
+</div>
+
 
               {cargando ? (
                 <div className="list-empty">
@@ -992,7 +1068,11 @@ export default function CotizacionesApp() {
               ) : filtradas.length === 0 ? (
                 <div className="list-empty">
                   <div className="empty-title">Sin resultados</div>
-                  <div className="empty-text">No hay cotizaciones que contengan “{busqueda}”.</div>
+                  <div className="empty-text">
+  {busqueda
+    ? <>No hay cotizaciones que contengan “{busqueda}”{filtroEstado !== "todas" && <> en «{STATUS_LABELS[filtroEstado]}»</>}.</>
+    : <>No hay cotizaciones en estado «{STATUS_LABELS[filtroEstado]}».</>}
+</div>
                 </div>
               ) : (
                 <table className="list-table">
