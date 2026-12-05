@@ -11,6 +11,7 @@ import Productos from './pages/ventas/Almacen';
 import Cotizaciones from './pages/ventas/Cotizaciones';
 import Almacen from './pages/ventas/Almacen';
 import Cobrar from './pages/ventas/Cobrar';
+import AnalisisComercial from './pages/ventas/AnalisisComercial';
 import Passwords from './pages/Password';
 
 // Seguridad
@@ -52,7 +53,7 @@ export default function App() {
                       <Route path="/asignaciones" element={<Asignaciones />} />
                       <Route path="/catalogo" element={<Catalogo />} />
 
-
+                      <Route path="/analisis" element={<AnalisisComercial />} />
                       <Route path="/cotizaciones" element={<Cotizaciones />} />
                       <Route path="/almacen" element={<Almacen />} />
                       <Route path="/cobrar" element={<Cobrar />} />
