@@ -196,6 +196,18 @@ export const deleteAbono = (reciboId, abonoId) => apiFetch(`/api/recibos/${recib
 // export const getUsuarioRoles = (userId) => request(`/usuarios/${userId}/roles`);
 export const postLinea   = (reciboId, data)  => apiFetch(`/api/recibos/${reciboId}/lineas`, { method: 'POST', body: JSON.stringify(data) });
 export const deleteLinea = (reciboId, cid)   => apiFetch(`/api/recibos/${reciboId}/lineas/${cid}`, { method: 'DELETE' });
+// Contactos (leads)
+export const getLeadsCatalogos = ()         => apiFetch('/api/leads/catalogos');
+export const getLeadsResumen   = (f)        => apiFetch(`/api/leads/resumen?${qsVC(f)}`);
+export const getLeads          = (f)        => apiFetch(`/api/leads?${qsVC(f)}`);
+export const getLead           = (id)       => apiFetch(`/api/leads/${id}`);
+export const postLead          = (data)     => apiFetch('/api/leads', { method: 'POST', body: JSON.stringify(data) });
+export const putLead           = (id, data) => apiFetch(`/api/leads/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+export const deleteLead        = (id)       => apiFetch(`/api/leads/${id}`, { method: 'DELETE' });
+
+export const syncReciboDeCotizacion = (cotizacionId, data) =>
+  apiFetch(`/api/recibos/cotizacion/${encodeURIComponent(cotizacionId)}`, { method: 'PUT', body: JSON.stringify(data) });
+export const putRecibo = (id, data) => apiFetch(`/api/recibos/${id}`, { method: 'PUT', body: JSON.stringify(data) });
 
 export const asignarRol = (userId, rolId) =>
   request(`/usuarios/${userId}/roles`, {
