@@ -5,9 +5,11 @@
 // El Total original del recibo no se modifica: adicionales y descuentos van aparte y se comparan con lo abonado.
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { ArrowLeft, Search, X, FileDown, Plus, Trash2, Check, Eye } from "lucide-react";
-import { getRecibos, postRecibo, postAbono, deleteAbono, postLinea, deleteLinea, getCatalogo } from "../../api";
-import { exportarRecibo } from "../../utils/exportarRecibo";
+import {
+  ArrowLeft, Search, X, FileDown, Plus, Minus, Trash2, Check, Eye, Pencil, Info, Wallet, FileText,
+} from "lucide-react";
+import { getRecibos, postRecibo, postAbono, deleteAbono, postLinea, deleteLinea, getCatalogo, putRecibo } from "../../api";
+import { exportarRecibo, previsualizarRecibo } from "../../utils/exportarRecibo";
 import {
   calcRecibo, ESTADO_RECIBO, BANCOS, GRUPO_CAMBIOS, GRUPO_DESCUENTOS, fmt, dmy, hoyLocal,
 } from "../../utils/recibos";
@@ -311,6 +313,7 @@ function NuevoRecibo({ onCreado, onCancelar }) {
   const [cliente, setCliente] = useState("");
   const [direccion, setDireccion] = useState("");
   const [proyecto, setProyecto] = useState("");
+  const [atencion, setAtencion] = useState("");
   const [buscando, setBuscando] = useState(false);
   const [errDoc, setErrDoc] = useState("");
 
@@ -337,7 +340,7 @@ function NuevoRecibo({ onCreado, onCancelar }) {
   useEffect(() => {
     getCatalogo()
       .then((d) => setProductos(d.productos ?? []))
-      .catch(() => {}); // sin catálogo el formulario funciona igual
+      .catch(() => { }); // sin catálogo el formulario funciona igual
   }, []);
 
   // Mueve el cursor a la línea indicada (después de agregarla)
@@ -432,6 +435,7 @@ function NuevoRecibo({ onCreado, onCancelar }) {
         ruc: ruc.trim(),
         direccion: direccion.trim(),
         proyecto: proyecto.trim(),
+        atencion: atencion.trim(),
         lineas,
       });
     } catch (e) {
@@ -496,6 +500,16 @@ function NuevoRecibo({ onCreado, onCancelar }) {
                 placeholder="Ej: Instalación de cámaras"
                 value={proyecto}
                 onChange={(e) => setProyecto(e.target.value)}
+              />
+            </div>
+
+            <div className="field rc-c5">
+              <label>Atención</label>
+              <input
+                type="text"
+                placeholder="Contacto (si difiere del cliente)"
+                value={atencion}
+                onChange={(e) => setAtencion(e.target.value)}
               />
             </div>
 
@@ -675,9 +689,41 @@ function NuevoRecibo({ onCreado, onCancelar }) {
 // ---------------------------------------------------------------------------
 // DETALLE de un recibo: abonos, adicionales y descuentos
 // ---------------------------------------------------------------------------
+
+// Un dato del cliente: etiqueta arriba, valor abajo
+function Dato({ label, ancho, children }) {
+  return (
+    <div className={`rd-dato${ancho ? " rd-dato-2" : ""}`}>
+      <dt>{label}</dt>
+      <dd>{children || <span className="rd-vacio">—</span>}</dd>
+    </div>
+  );
+}
+
+// Tarjeta de sección: icono + título + ayuda corta + monto + botón de acción
+function SeccionRd({ icon: Icon, tono = "neutro", titulo, ayuda, monto, montoCero, accion, innerRef, children }) {
+  return (
+    <section className="rd-card" ref={innerRef}>
+      <header className="rd-head">
+        <span className={`rd-ico ${tono}`}><Icon size={16} /></span>
+        <div className="rd-head-txt">
+          <h3>{titulo}</h3>
+          {ayuda && <p>{ayuda}</p>}
+        </div>
+        {monto !== undefined && <span className={`rd-monto ${tono}${montoCero ? " cero" : ""}`}>{monto}</span>}
+        {accion}
+      </header>
+      {children}
+    </section>
+  );
+}
+
 function ReciboDetalle({ recibo, onChange, onAviso }) {
   const c = calcRecibo(recibo);
   const est = ESTADO_RECIBO[c.estado];
+  const pagado = c.estado === "pagado";
+  const pct = c.totalFinal > 0 ? Math.min(100, Math.round((c.abonado / c.totalFinal) * 100)) : 0;
+  const abonosRef = useRef(null);
 
   // Abonos
   const [abriendo, setAbriendo] = useState(false);
@@ -702,12 +748,74 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
   const [dErr, setDErr] = useState("");
   const [dOcupado, setDOcupado] = useState(false);
 
+  // Datos del cliente (solo si el recibo no viene de una cotización)
+  const editable = !recibo.cotizacionNumero;
+  const [editando, setEditando] = useState(false);
+  const [form, setForm] = useState({ cliente: "", ruc: "", atencion: "", direccion: "", proyecto: "" });
+  const [fErr, setFErr] = useState("");
+  const [fOcupado, setFOcupado] = useState(false);
+  const [buscando, setBuscando] = useState(false);
+
+  const setCampo = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  const abrirEdicion = () => {
+    setForm({
+      cliente: recibo.cliente || "",
+      ruc: recibo.ruc || "",
+      atencion: recibo.atencion || "",
+      direccion: recibo.direccion || "",
+      proyecto: recibo.proyecto || "",
+    });
+    setFErr("");
+    setEditando(true);
+  };
+
+  const buscarDoc = async () => {
+    setFErr("");
+    setBuscando(true);
+    try {
+      const d = await consultarDocumento(form.ruc);
+      if (d.cliente) setCampo("cliente", normalizarTexto(d.cliente));
+      if (d.direccion) setCampo("direccion", normalizarTexto(d.direccion));
+    } catch (e) {
+      setFErr(e.message);
+    } finally {
+      setBuscando(false);
+    }
+  };
+
+  const guardarDatos = async () => {
+    if (!form.cliente.trim()) return setFErr("Escribe el nombre del cliente");
+    setFOcupado(true);
+    setFErr("");
+    try {
+      onChange(
+        await putRecibo(recibo.id, {
+          cliente: form.cliente.trim(),
+          ruc: form.ruc.trim(),
+          atencion: form.atencion.trim(),
+          direccion: form.direccion.trim(),
+          proyecto: form.proyecto.trim(),
+        })
+      );
+      setEditando(false);
+      onAviso("Datos actualizados");
+    } catch (e) {
+      setFErr(e.message);
+    } finally {
+      setFOcupado(false);
+    }
+  };
+
+  // ── Abonos ──
   // El formulario abre con el restante y la fecha de hoy: lo normal es solo tocar "Guardar abono"
   const abrirForm = () => {
     setFecha(hoyLocal());
     setMonto(String(Math.max(0, c.restante)));
     setErr("");
     setAbriendo(true);
+    // El botón del resumen está arriba y la tarjeta de abonos abajo: se lleva la vista hasta ahí
+    setTimeout(() => abonosRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
   };
 
   const guardarAbono = async () => {
@@ -805,8 +913,9 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
   // Lo agregado después (se muestra aparte)
   const cambios = (recibo.lineas || []).filter((l) => l.grupo === GRUPO_CAMBIOS);
   const descuentos = (recibo.lineas || []).filter((l) => l.grupo === GRUPO_DESCUENTOS);
+  const abonos = recibo.abonos || [];
 
-  // Filas de la tabla de conceptos: solo lo original (con encabezado de grupo cuando cambia)
+  // Filas de la tabla de detalle: solo lo original (con encabezado de grupo cuando cambia)
   let grupoActual = null;
   const filas = [];
   (recibo.lineas || [])
@@ -814,20 +923,21 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
     .forEach((l, i) => {
       if (l.grupo && l.grupo !== grupoActual) {
         filas.push(
-          <tr key={`g${i}`}>
-            <td colSpan={4} style={{ fontWeight: 700 }}>{l.grupo}</td>
+          <tr key={`g${i}`} className="rd-grupo">
+            <td colSpan={4}>{l.grupo}</td>
           </tr>
         );
         grupoActual = l.grupo;
       }
       if (!l.grupo) grupoActual = null;
-      const b = !l.grupo ? { fontWeight: 700 } : undefined;
+      const esIgv = /^igv/i.test(l.nombre || "");
+      const clase = esIgv ? "rd-igv" : !l.grupo ? "rd-fuerte" : "";
       filas.push(
-        <tr key={i}>
-          <td style={b}>{l.nombre}</td>
-          <td style={{ textAlign: "right", ...b }}>{l.qty}</td>
-          <td style={{ textAlign: "right", ...b }}>{l.precio.toFixed(2)}</td>
-          <td style={{ textAlign: "right", ...b }}>{l.subtotal.toFixed(2)}</td>
+        <tr key={i} className={clase}>
+          <td>{l.nombre}</td>
+          <td className="r">{l.qty}</td>
+          <td className="r">{l.precio.toFixed(2)}</td>
+          <td className="r">{l.subtotal.toFixed(2)}</td>
         </tr>
       );
     });
@@ -835,69 +945,158 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
   return (
     <div id="viewEditor">
       <div className="editor">
-        <div className="card">
-          <div className="card-title card-title-block">Datos del cliente</div>
-          <div className="field-row">
-            <div className="field"><label>Cliente</label><input type="text" readOnly value={recibo.cliente} /></div>
-            <div className="field"><label>DNI / RUC</label><input type="text" readOnly value={recibo.ruc} /></div>
-            <div className="field"><label>Cotización</label><input type="text" readOnly value={recibo.cotizacionNumero} /></div>
-          </div>
-          <div className="field-row">
-            <div className="field"><label>Atención</label><input type="text" readOnly value={recibo.atencion} /></div>
-            <div className="field"><label>Dirección</label><input type="text" readOnly value={recibo.direccion} /></div>
-          </div>
-        </div>
+        {/* ───────── DATOS DEL CLIENTE ───────── */}
+        <SeccionRd
+          icon={FileText}
+          titulo="Datos del cliente"
+          accion={
+            editable && !editando ? (
+              <button className="rd-btn-ghost" onClick={abrirEdicion}>
+                <Pencil size={13} /> Editar
+              </button>
+            ) : null
+          }
+        >
+          {!editando ? (
+            <div className="rd-body">
+              <dl className="rd-datos">
+                <Dato label="Cliente" ancho>{recibo.cliente}</Dato>
+                <Dato label="DNI / RUC">{recibo.ruc}</Dato>
+                <Dato label="Atención">{recibo.atencion}</Dato>
+                <Dato label="Dirección">{recibo.direccion}</Dato>
+                <Dato label="Proyecto">{recibo.proyecto}</Dato>
+                {recibo.cotizacionNumero && <Dato label="Cotización">{recibo.cotizacionNumero}</Dato>}
+                <Dato label="Fecha del recibo">{dmy(recibo.fecha)}</Dato>
+              </dl>
+              {!editable && (
+                <p className="rd-nota">
+                  <Info size={14} />
+                  Este recibo viene de una cotización. Para corregir estos datos, edítalos en la cotización.
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="rd-form">
+              <div className="field-row">
+                <div className="field" style={{ flex: 2 }}>
+                  <label>Cliente</label>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={form.cliente}
+                    onChange={(e) => setCampo("cliente", e.target.value)}
+                    placeholder="Nombre o razón social"
+                  />
+                </div>
+                <div className="field">
+                  <label>DNI / RUC</label>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={11}
+                      value={form.ruc}
+                      onChange={(e) => setCampo("ruc", e.target.value.replace(/\D/g, ""))}
+                      onKeyDown={(e) => e.key === "Enter" && buscarDoc()}
+                    />
+                    <button className="btn" onClick={buscarDoc} disabled={buscando} title="Buscar y autocompletar">
+                      <Search size={16} /> {buscando ? "..." : "Buscar"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div className="field-row">
+                <div className="field">
+                  <label>Atención</label>
+                  <input type="text" value={form.atencion} onChange={(e) => setCampo("atencion", e.target.value)} />
+                </div>
+                <div className="field">
+                  <label>Dirección</label>
+                  <input type="text" value={form.direccion} onChange={(e) => setCampo("direccion", e.target.value)} />
+                </div>
+                <div className="field">
+                  <label>Proyecto</label>
+                  <input type="text" value={form.proyecto} onChange={(e) => setCampo("proyecto", e.target.value)} />
+                </div>
+              </div>
+              {fErr && <div className="rd-error">{fErr}</div>}
+              <div className="rd-form-actions">
+                <button className="btn btn-primary" onClick={guardarDatos} disabled={fOcupado}>
+                  <Check size={16} /> {fOcupado ? "Guardando…" : "Guardar cambios"}
+                </button>
+                <button className="btn" onClick={() => setEditando(false)} disabled={fOcupado}>Cancelar</button>
+              </div>
+            </div>
+          )}
+        </SeccionRd>
 
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Detalle</span>
-            <span className="card-amount">{fmt(recibo.total)}</span>
-          </div>
-          <div className="items-scroll">
-            <table className="items-table" style={{ minWidth: 480 }}>
+        {/* ───────── DETALLE (lo acordado) ───────── */}
+        <SeccionRd
+          icon={FileText}
+          titulo="Detalle del recibo"
+          ayuda="Lo acordado al inicio. Estos montos no cambian."
+          monto={fmt(recibo.total)}
+        >
+          <div className="rd-table-wrap">
+            <table className="rd-table">
               <thead>
                 <tr>
-                  <th>CONCEPTO</th>
-                  <th style={{ textAlign: "right" }}>CANT</th>
-                  <th style={{ textAlign: "right" }}>COSTO</th>
-                  <th style={{ textAlign: "right" }}>SUBTOTAL</th>
+                  <th>Concepto</th>
+                  <th className="r">Cant.</th>
+                  <th className="r">Costo</th>
+                  <th className="r">Subtotal</th>
                 </tr>
               </thead>
               <tbody>{filas}</tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={3}>Total original</td>
+                  <td className="r">{fmt(recibo.total)}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
-        </div>
+        </SeccionRd>
 
-        {/* ───────── ADICIONALES ───────── */}
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Adicionales</span>
-            <span className="card-amount">{fmt(c.cambios)}</span>
-          </div>
-
-          {cambios.length === 0 && !camb && <div className="items-empty">Sin adicionales.</div>}
+        {/* ───────── ADICIONALES (suman) ───────── */}
+        <SeccionRd
+          icon={Plus}
+          tono="mas"
+          titulo="Adicionales"
+          ayuda="Productos o servicios que se agregaron después. Suman al total."
+          monto={`+ ${fmt(c.cambios)}`}
+          montoCero={!c.cambios}
+          accion={
+            !camb ? (
+              <button className="rd-btn-add" onClick={abrirCambio}>
+                <Plus size={14} /> Agregar
+              </button>
+            ) : null
+          }
+        >
+          {cambios.length === 0 && !camb && <div className="rd-empty">Todavía no hay adicionales.</div>}
 
           {cambios.length > 0 && (
-            <div className="items-scroll">
-              <table className="items-table" style={{ minWidth: 480 }}>
+            <div className="rd-table-wrap">
+              <table className="rd-table">
                 <thead>
                   <tr>
-                    <th>CONCEPTO</th>
-                    <th style={{ textAlign: "right" }}>CANT</th>
-                    <th style={{ textAlign: "right" }}>COSTO</th>
-                    <th style={{ textAlign: "right" }}>SUBTOTAL</th>
-                    <th className="col-actions"></th>
+                    <th>Concepto</th>
+                    <th className="r">Cant.</th>
+                    <th className="r">Costo unit.</th>
+                    <th className="r">Subtotal</th>
+                    <th className="rd-col-del"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {cambios.map((l) => (
                     <tr key={l.cid}>
                       <td>{l.nombre}</td>
-                      <td style={{ textAlign: "right" }}>{l.qty}</td>
-                      <td style={{ textAlign: "right" }}>{l.precio.toFixed(2)}</td>
-                      <td style={{ textAlign: "right", fontWeight: 600 }}>{l.subtotal.toFixed(2)}</td>
-                      <td className="col-actions">
-                        <button className="del-btn" onClick={() => quitarLinea(l)} aria-label="Quitar adicional">
+                      <td className="r">{l.qty}</td>
+                      <td className="r">{l.precio.toFixed(2)}</td>
+                      <td className="r rd-fuerte-td">{l.subtotal.toFixed(2)}</td>
+                      <td className="rd-col-del">
+                        <button className="del-btn" onClick={() => quitarLinea(l)} aria-label={`Quitar adicional ${l.nombre}`} title="Quitar">
                           <Trash2 size={16} />
                         </button>
                       </td>
@@ -909,19 +1108,20 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
           )}
 
           {camb && (
-            <div style={{ marginTop: 12 }}>
+            <div className="rd-form">
               <div className="field-row">
                 <div className="field" style={{ flex: 3 }}>
                   <label>Concepto</label>
                   <input
                     type="text"
+                    autoFocus
                     value={cConcepto}
                     onChange={(e) => setCConcepto(e.target.value)}
                     placeholder="Ej: Canaleta 10x20, cable UTP…"
                   />
                 </div>
                 <div className="field">
-                  <label>Cant</label>
+                  <label>Cantidad</label>
                   <input type="number" min="0" step="0.01" value={cCant} onChange={(e) => setCCant(e.target.value)} />
                 </div>
                 <div className="field">
@@ -939,8 +1139,8 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
                   </div>
                 </div>
               </div>
-              {cErr && <small style={{ color: "#b91c1c", display: "block", marginTop: 6 }}>{cErr}</small>}
-              <div className="items-footer">
+              {cErr && <div className="rd-error">{cErr}</div>}
+              <div className="rd-form-actions">
                 <button className="btn btn-primary" onClick={guardarCambio} disabled={cOcupado}>
                   <Check size={16} /> {cOcupado ? "Guardando…" : "Guardar adicional"}
                 </button>
@@ -948,42 +1148,43 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
               </div>
             </div>
           )}
+        </SeccionRd>
 
-          {!camb && (
-            <div className="items-footer">
-              <button className="add-btn" onClick={abrirCambio}>
-                <Plus size={14} /> Agregar adicional
+        {/* ───────── DESCUENTOS (restan) ───────── */}
+        <SeccionRd
+          icon={Minus}
+          tono="menos"
+          titulo="Descuentos"
+          ayuda="Rebajas acordadas con el cliente. Restan del total."
+          monto={`− ${fmt(Math.abs(c.descuentos))}`}
+          montoCero={!c.descuentos}
+          accion={
+            !desc ? (
+              <button className="rd-btn-add" onClick={abrirDescuento}>
+                <Plus size={14} /> Agregar
               </button>
-            </div>
-          )}
-        </div>
-
-        {/* ───────── DESCUENTOS ───────── */}
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Descuentos</span>
-            <span className="card-amount">{fmt(c.descuentos)}</span>
-          </div>
-
-          {descuentos.length === 0 && !desc && <div className="items-empty">Sin descuentos.</div>}
+            ) : null
+          }
+        >
+          {descuentos.length === 0 && !desc && <div className="rd-empty">Todavía no hay descuentos.</div>}
 
           {descuentos.length > 0 && (
-            <div className="items-scroll">
-              <table className="items-table" style={{ minWidth: 420 }}>
+            <div className="rd-table-wrap">
+              <table className="rd-table">
                 <thead>
                   <tr>
-                    <th>MOTIVO</th>
-                    <th style={{ textAlign: "right" }}>MONTO</th>
-                    <th className="col-actions"></th>
+                    <th>Motivo</th>
+                    <th className="r">Monto</th>
+                    <th className="rd-col-del"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {descuentos.map((l) => (
                     <tr key={l.cid}>
                       <td>{l.nombre}</td>
-                      <td style={{ textAlign: "right", fontWeight: 600 }}>{l.subtotal.toFixed(2)}</td>
-                      <td className="col-actions">
-                        <button className="del-btn" onClick={() => quitarLinea(l)} aria-label="Quitar descuento">
+                      <td className="r rd-fuerte-td">− {l.subtotal.toFixed(2)}</td>
+                      <td className="rd-col-del">
+                        <button className="del-btn" onClick={() => quitarLinea(l)} aria-label={`Quitar descuento ${l.nombre}`} title="Quitar">
                           <Trash2 size={16} />
                         </button>
                       </td>
@@ -995,12 +1196,13 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
           )}
 
           {desc && (
-            <div style={{ marginTop: 12 }}>
+            <div className="rd-form">
               <div className="field-row">
                 <div className="field" style={{ flex: 3 }}>
                   <label>Motivo</label>
                   <input
                     type="text"
+                    autoFocus
                     value={dConcepto}
                     onChange={(e) => setDConcepto(e.target.value)}
                     placeholder="Ej: Descuento acordado, accesorios no usados…"
@@ -1021,8 +1223,8 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
                   </div>
                 </div>
               </div>
-              {dErr && <small style={{ color: "#b91c1c", display: "block", marginTop: 6 }}>{dErr}</small>}
-              <div className="items-footer">
+              {dErr && <div className="rd-error">{dErr}</div>}
+              <div className="rd-form-actions">
                 <button className="btn btn-primary" onClick={guardarDescuento} disabled={dOcupado}>
                   <Check size={16} /> {dOcupado ? "Guardando…" : "Guardar descuento"}
                 </button>
@@ -1030,48 +1232,48 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
               </div>
             </div>
           )}
+        </SeccionRd>
 
-          {!desc && (
-            <div className="items-footer">
-              <button className="add-btn" onClick={abrirDescuento}>
-                <Plus size={14} /> Agregar descuento
+        {/* ───────── ABONOS (pagos del cliente) ───────── */}
+        <SeccionRd
+          innerRef={abonosRef}
+          icon={Wallet}
+          tono="abono"
+          titulo="Abonos"
+          ayuda="Pagos que ya hizo el cliente."
+          monto={fmt(c.abonado)}
+          montoCero={!c.abonado}
+          accion={
+            !abriendo && c.restante > 0 ? (
+              <button className="rd-btn-add" onClick={abrirForm}>
+                <Plus size={14} /> Agregar
               </button>
-            </div>
-          )}
-        </div>
+            ) : null
+          }
+        >
+          {abonos.length === 0 && !abriendo && <div className="rd-empty">Todavía no hay abonos.</div>}
 
-        {/* ───────── ABONOS ───────── */}
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Abonos</span>
-            <span className="card-amount">{fmt(c.abonado)}</span>
-          </div>
-
-          {(recibo.abonos || []).length === 0 && !abriendo && (
-            <div className="items-empty">Todavía no hay abonos.</div>
-          )}
-
-          {(recibo.abonos || []).length > 0 && (
-            <div className="items-scroll">
-              <table className="items-table" style={{ minWidth: 420 }}>
+          {abonos.length > 0 && (
+            <div className="rd-table-wrap">
+              <table className="rd-table">
                 <thead>
                   <tr>
-                    <th>ABONO</th>
-                    <th>FECHA</th>
-                    <th>BANCO</th>
-                    <th style={{ textAlign: "right" }}>MONTO</th>
-                    <th className="col-actions"></th>
+                    <th>Abono</th>
+                    <th>Fecha</th>
+                    <th>Banco</th>
+                    <th className="r">Monto</th>
+                    <th className="rd-col-del"></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {recibo.abonos.map((a, i) => (
+                  {abonos.map((a, i) => (
                     <tr key={a.id}>
                       <td>Abono {i + 1}</td>
                       <td>{dmy(a.fecha)}</td>
                       <td>{a.banco}</td>
-                      <td style={{ textAlign: "right", fontWeight: 600 }}>{fmt(a.monto)}</td>
-                      <td className="col-actions">
-                        <button className="del-btn" onClick={() => quitar(a)} aria-label="Quitar abono">
+                      <td className="r rd-fuerte-td">{fmt(a.monto)}</td>
+                      <td className="rd-col-del">
+                        <button className="del-btn" onClick={() => quitar(a)} aria-label={`Quitar abono ${i + 1}`} title="Quitar">
                           <Trash2 size={16} />
                         </button>
                       </td>
@@ -1083,7 +1285,7 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
           )}
 
           {abriendo && (
-            <div style={{ marginTop: 12 }}>
+            <div className="rd-form">
               <div className="field-row">
                 <div className="field">
                   <label>Fecha</label>
@@ -1105,13 +1307,13 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
                 </div>
                 <div className="field">
                   <label>Banco</label>
-                  <select value={banco} onChange={(e) => setBanco(e.target.value)}>
+                  <select className="rc-select" value={banco} onChange={(e) => setBanco(e.target.value)}>
                     {BANCOS.map((b) => <option key={b} value={b}>{b}</option>)}
                   </select>
                 </div>
               </div>
-              {err && <small style={{ color: "#b91c1c", display: "block", marginTop: 6 }}>{err}</small>}
-              <div className="items-footer">
+              {err && <div className="rd-error">{err}</div>}
+              <div className="rd-form-actions">
                 <button className="btn btn-primary" onClick={guardarAbono} disabled={ocupado}>
                   <Check size={16} /> {ocupado ? "Guardando…" : "Guardar abono"}
                 </button>
@@ -1119,34 +1321,59 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
               </div>
             </div>
           )}
-
-          {!abriendo && c.restante > 0 && (
-            <div className="items-footer">
-              <button className="add-btn" onClick={abrirForm}>
-                <Plus size={14} /> Agregar abono
-              </button>
-            </div>
-          )}
-        </div>
+        </SeccionRd>
       </div>
 
-      <aside className="summary-panel">
-        <div className="summary-title">Resumen del recibo</div>
-        <div className="summary-line">
-          <span>Estado</span>
+      {/* ───────── RESUMEN DE COBRO ───────── */}
+      <aside className="summary-panel rd-summary">
+        <div className="rd-sum-head">
+          <span className="rd-sum-title">Resumen de cobro</span>
           <span className={`status-badge ${est.clase}`}>{est.label}</span>
         </div>
-        <div className="summary-line"><span>Total</span><span>{fmt(recibo.total)}</span></div>
-        {c.cambios !== 0 && (
-          <div className="summary-line"><span>Adicionales</span><span>{fmt(c.cambios)}</span></div>
-        )}
-        {c.descuentos !== 0 && (
-          <div className="summary-line"><span>Descuentos</span><span>{fmt(c.descuentos)}</span></div>
-        )}
-        <div className="summary-line"><span>Abonado</span><span>{fmt(c.abonado)}</span></div>
-        <div className="summary-line total primary"><span>Restante</span><span>{fmt(c.restante)}</span></div>
-        {c.estado === "pagado" && (
-          <div className="alert-box alert-success"><Check size={16} /> Recibo pagado por completo.</div>
+
+        <div className="rd-progress">
+          <div className="rd-progress-top">
+            <span>Cobrado</span>
+            <strong>{pct}%</strong>
+          </div>
+          <div className="rd-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Porcentaje cobrado">
+            <i className={pagado ? "ok" : ""} style={{ width: `${pct}%` }} />
+          </div>
+          <div className="rd-progress-sub">{fmt(c.abonado)} de {fmt(c.totalFinal)}</div>
+        </div>
+
+        <dl className="rd-calc">
+          <div>
+            <dt>Total original</dt>
+            <dd>{fmt(recibo.total)}</dd>
+          </div>
+          <div className={c.cambios ? "" : "cero"}>
+            <dt>Adicionales</dt>
+            <dd>+ {fmt(c.cambios)}</dd>
+          </div>
+          <div className={c.descuentos ? "" : "cero"}>
+            <dt>Descuentos</dt>
+            <dd>− {fmt(Math.abs(c.descuentos))}</dd>
+          </div>
+          <div className="rd-calc-total">
+            <dt>Total a cobrar</dt>
+            <dd>{fmt(c.totalFinal)}</dd>
+          </div>
+          <div className={c.abonado ? "" : "cero"}>
+            <dt>Abonado</dt>
+            <dd>− {fmt(c.abonado)}</dd>
+          </div>
+        </dl>
+
+        <div className={`rd-saldo${pagado ? " ok" : ""}`}>
+          <span>{pagado ? "Pagado por completo" : "Saldo por cobrar"}</span>
+          <strong>{pagado && <Check size={20} />}{fmt(c.restante)}</strong>
+        </div>
+
+        {!pagado && (
+          <button className="btn btn-primary rd-cta" onClick={abrirForm}>
+            <Wallet size={16} /> Registrar abono
+          </button>
         )}
       </aside>
     </div>
@@ -1154,105 +1381,46 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
 }
 
 // ---------------------------------------------------------------------------
-// VISTA PREVIA: el recibo tal como se lee, sin editar nada
+// VISTA PREVIA: el recibo en PDF tal como se descargará
 // ---------------------------------------------------------------------------
-function TablaVista({ titulo, lineas, restar = false }) {
-  if (!lineas.length) return null;
-  let g = null;
-  const filas = [];
-  lineas.forEach((l, i) => {
-    if (l.grupo && l.grupo !== g && !EXTRAS.includes(l.grupo)) {
-      filas.push(<tr key={`g${i}`}><td colSpan={4} style={{ fontWeight: 700 }}>{l.grupo}</td></tr>);
-    }
-    g = l.grupo || null;
-    filas.push(
-      <tr key={i}>
-        <td>{l.nombre}</td>
-        <td style={{ textAlign: "right" }}>{l.qty}</td>
-        <td style={{ textAlign: "right" }}>{l.precio.toFixed(2)}</td>
-        <td style={{ textAlign: "right", fontWeight: 600 }}>{restar ? "-" : ""}{l.subtotal.toFixed(2)}</td>
-      </tr>
-    );
-  });
-  return (
-    <div style={{ marginBottom: 16 }}>
-      <div className="block-label">{titulo}</div>
-      <div className="items-scroll">
-        <table className="items-table" style={{ minWidth: 420 }}>
-          <thead>
-            <tr>
-              <th>CONCEPTO</th>
-              <th style={{ textAlign: "right" }}>CANT</th>
-              <th style={{ textAlign: "right" }}>COSTO</th>
-              <th style={{ textAlign: "right" }}>SUBTOTAL</th>
-            </tr>
-          </thead>
-          <tbody>{filas}</tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
 function PreviewRecibo({ recibo, onClose, onDescargar, generando }) {
-  const c = calcRecibo(recibo);
-  const est = ESTADO_RECIBO[c.estado];
-  const lineas = recibo.lineas || [];
-  const originales = lineas.filter((l) => !EXTRAS.includes(l.grupo));
-  const cambios = lineas.filter((l) => l.grupo === GRUPO_CAMBIOS);
-  const descuentos = lineas.filter((l) => l.grupo === GRUPO_DESCUENTOS);
-  const abonos = recibo.abonos || [];
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let activo = true;
+    let creada = "";
+    previsualizarRecibo(recibo)
+      .then((u) => {
+        if (!activo) return URL.revokeObjectURL(u);
+        creada = u;
+        setUrl(u);
+      })
+      .catch((e) => activo && setError(e.message));
+    return () => {
+      activo = false;
+      if (creada) URL.revokeObjectURL(creada); // libera la memoria al cerrar
+    };
+  }, [recibo]);
 
   return (
     <div className="kp-overlay" onClick={onClose}>
-      <div className="kp-modal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="kp-modal"
+        onClick={(e) => e.stopPropagation()}
+        style={{ display: "flex", flexDirection: "column", width: "min(900px, 95vw)", maxWidth: "95vw", height: "92vh" }}
+      >
         <div className="kp-header">
           <span className="kp-title">Recibo {recibo.numero}</span>
           <button className="kp-close" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
         </div>
 
-        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 16 }}>
-          <div style={{ fontSize: 13, lineHeight: 1.7, marginBottom: 16 }}>
-            <div><b>{recibo.cliente || "Sin cliente"}</b>{recibo.ruc ? ` · ${recibo.ruc}` : ""}</div>
-            {recibo.direccion && <div>{recibo.direccion}</div>}
-            {recibo.proyecto && <div>{recibo.proyecto}</div>}
-            <div style={{ color: "#64748b" }}>
-              {dmy(recibo.fecha)}{recibo.cotizacionNumero ? ` · Cotización ${recibo.cotizacionNumero}` : ""}
-            </div>
-          </div>
-
-          <TablaVista titulo="Detalle" lineas={originales} />
-          <TablaVista titulo="Adicionales" lineas={cambios} />
-          <TablaVista titulo="Descuentos" lineas={descuentos} restar />
-
-          {abonos.length > 0 && (
-            <div style={{ marginBottom: 16 }}>
-              <div className="block-label">Abonos</div>
-              <div className="items-scroll">
-                <table className="items-table" style={{ minWidth: 420 }}>
-                  <thead>
-                    <tr><th>FECHA</th><th>BANCO</th><th style={{ textAlign: "right" }}>MONTO</th></tr>
-                  </thead>
-                  <tbody>
-                    {abonos.map((a) => (
-                      <tr key={a.id}>
-                        <td>{dmy(a.fecha)}</td>
-                        <td>{a.banco}</td>
-                        <td style={{ textAlign: "right", fontWeight: 600 }}>{fmt(a.monto)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+        <div style={{ flex: 1, minHeight: 0 }}>
+          {url ? (
+            <iframe src={url} title={`Recibo ${recibo.numero}`} style={{ width: "100%", height: "100%", border: 0 }} />
+          ) : (
+            <div style={{ padding: 16 }}>{error ? `No se pudo generar el PDF: ${error}` : "Generando vista previa…"}</div>
           )}
-
-          <div className="kp-resumen">
-            <div><span>Estado</span><span className={`status-badge ${est.clase}`}>{est.label}</span></div>
-            <div><span>Total</span><strong>{fmt(c.totalFinal)}</strong></div>
-            <div><span>Abonado</span><strong>{fmt(c.abonado)}</strong></div>
-            <div><span>Restante</span><strong className={c.restante > 0 ? "kp-danger" : "kp-ok"}>{fmt(c.restante)}</strong></div>
-          </div>
         </div>
 
         <div className="kp-actions" style={{ padding: "12px 16px", borderTop: "1px solid #e2e8f0" }}>
