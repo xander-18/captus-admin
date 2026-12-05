@@ -4176,3 +4176,517 @@ input[placeholder^="Escribe para buscar"]:focus {
 .app-root .save-state { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: var(--radius-pill); white-space: nowrap; flex-shrink: 0; }
 .app-root .save-state.pendiente { background: var(--warning-bg); color: var(--warning-text); border: 1px solid var(--warning-border); }
 .app-root .save-state.ok { background: var(--success-bg); color: var(--success-text); border: 1px solid var(--success-border); }
+/* =====================================================================
+   ANÁLISIS COMERCIAL (pages/ventas/AnalisisComercial.jsx) – prefijo ac-
+   PEGAR AL FINAL del CSS. Reutiliza .page, .header, .kpi, .table-card,
+   .periodo-chip, .filtro-fecha-card, etc.
+   ===================================================================== */
+
+/* ---------- Periodo ---------- */
+.ac-month {
+  height: 34px; padding: 0 10px; border: 1.5px solid #e5e7eb; border-radius: 8px;
+  font: inherit; font-size: 13px; color: #111827; background: #fafafa; outline: none;
+  transition: border-color .15s, background .15s;
+}
+.ac-month:focus { border-color: #1a56db; background: #fff; }
+
+/* ---------- KPIs (5 columnas) ---------- */
+.kpi-row.cinco { grid-template-columns: repeat(5, 1fr); }
+.ac-kpi { border-top: 3px solid #e5e7eb; }
+.ac-kpi.verde { border-top-color: #69AD23; }
+.ac-kpi.azul  { border-top-color: #008BC4; }
+.ac-kpi .kpi-label { text-transform: uppercase; letter-spacing: .04em; font-size: 11px; font-weight: 600; }
+.ac-kpi .kpi-value { font-variant-numeric: tabular-nums; }
+.ac-kpi .kpi-sub { color: #9ca3af; line-height: 1.35; }
+
+/* ---------- Tablas ---------- */
+.ac-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ac-bold { font-weight: 600; }
+.ac-pos { color: #15803d; }
+.ac-neg { color: #b91c1c; }
+.ac-numero { color: #6b7280; font-weight: 600; }
+.ac-sub { margin-top: 2px; font-size: 12px; color: #6b7280; overflow-wrap: anywhere; }
+.ac-row { cursor: pointer; }
+.ac-row:hover .td-cliente { color: #1a56db; }
+.ac-cero td { color: #9ca3af; }
+.ac-nota { padding: 10px 20px 14px; font-size: 12px; color: #9ca3af; border-top: 1px solid #f3f4f6; }
+.ac-pipe table { min-width: 0; }
+
+/* Punto de color por estado */
+.ac-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 10px; background: #9ca3af; }
+.ac-e-borrador { background: #9ca3af; }
+.ac-e-revision { background: #f59e0b; }
+.ac-e-aprobada { background: #059669; }
+.ac-e-enviada  { background: #1a56db; }
+.ac-e-ganada   { background: #69AD23; }
+.ac-e-anulada  { background: #dc2626; }
+
+/* Vacío */
+.ac-empty { display: grid; justify-items: center; gap: 4px; padding: 40px 20px; text-align: center; color: #d1d5db; }
+.ac-empty b { margin-top: 6px; font-size: 14px; font-weight: 600; color: #111827; }
+.ac-empty span { font-size: 13px; color: #9ca3af; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1023px) {
+  .kpi-row.cinco { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 767px) {
+  .kpi-row.cinco { grid-template-columns: repeat(2, 1fr); }
+  .kpi-row.cinco .kpi:last-child { grid-column: 1 / -1; }
+  .ac-month { font-size: 16px; min-height: 42px; width: 100%; }
+}
+/* =====================================================================
+   RECIBO · DETALLE (pages/ventas/Cobrar.jsx → ReciboDetalle) – prefijo rd-
+   PEGAR AL FINAL del CSS global. Usa las variables de .app-root.
+   ===================================================================== */
+
+/* ---------- Tarjeta de sección ---------- */
+.rd-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.rd-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-light);
+}
+.rd-head-txt { flex: 1 1 200px; min-width: 0; }
+.rd-head-txt h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--text-main); letter-spacing: -0.01em; }
+.rd-head-txt p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--text-muted); }
+
+.rd-ico {
+  width: 32px; height: 32px; flex-shrink: 0;
+  display: grid; place-items: center;
+  border-radius: 9px;
+  background: var(--bg-surface-alt); color: var(--text-muted);
+}
+.rd-ico.mas   { background: var(--success-bg); color: var(--success-text); }
+.rd-ico.menos { background: var(--danger-bg);  color: var(--danger-text); }
+.rd-ico.abono { background: var(--primary-light); color: var(--primary); }
+
+.rd-monto {
+  font-size: 16px; font-weight: 700; white-space: nowrap;
+  font-variant-numeric: tabular-nums; color: var(--text-main);
+}
+.rd-monto.mas   { color: var(--success-text); }
+.rd-monto.menos { color: var(--danger-text); }
+.rd-monto.abono { color: var(--primary); }
+.rd-monto.cero  { color: var(--text-light); font-weight: 600; }
+
+/* Botones del encabezado */
+.rd-btn-add,
+.rd-btn-ghost {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px; padding: 0 12px;
+  border-radius: var(--radius-md);
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+.rd-btn-add { color: var(--primary); background: #eef2ff; border: 1px solid #c7d2fe; }
+.rd-btn-add:hover { background: var(--primary-light); border-color: var(--primary); }
+.rd-btn-ghost { color: var(--text-muted); background: var(--bg-surface); border: 1px solid var(--border-dark); }
+.rd-btn-ghost:hover { color: var(--primary); border-color: var(--primary); }
+.rd-btn-add:focus-visible,
+.rd-btn-ghost:focus-visible,
+.rd-cta:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- Datos del cliente (solo lectura) ---------- */
+.rd-body { padding: 18px 20px; }
+.rd-datos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+}
+.rd-dato { min-width: 0; }
+.rd-dato-2 { grid-column: span 2; }
+.rd-dato dt { font-size: 12px; font-weight: 500; color: var(--text-muted); margin-bottom: 3px; }
+.rd-dato dd { margin: 0; font-size: 14px; font-weight: 500; color: var(--text-main); line-height: 1.4; overflow-wrap: anywhere; }
+.rd-vacio { color: var(--text-light); font-weight: 400; }
+.rd-nota {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: 18px 0 0; padding: 10px 12px;
+  background: var(--info-bg); color: var(--info-text);
+  border-radius: var(--radius-md);
+  font-size: 12.5px; line-height: 1.45;
+}
+.rd-nota svg { flex-shrink: 0; margin-top: 1px; }
+
+/* ---------- Tablas ---------- */
+.rd-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.rd-table {
+  width: 100%; min-width: 460px;
+  border-collapse: collapse;
+  font-size: 13.5px; font-variant-numeric: tabular-nums;
+}
+.rd-table th {
+  padding: 9px 20px;
+  background: var(--bg-surface-alt);
+  border-bottom: 1px solid var(--border-light);
+  text-align: left; font-size: 12px; font-weight: 600; color: var(--text-muted);
+  white-space: nowrap;
+}
+.rd-table td {
+  padding: 11px 20px;
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-main);
+  vertical-align: middle;
+}
+.rd-table tbody tr:last-child td { border-bottom: none; }
+.rd-table tbody tr:hover td { background: var(--bg-surface-alt); }
+.rd-table .r { text-align: right; }
+.rd-table .rd-col-del { width: 52px; padding-left: 0; text-align: right; }
+.rd-fuerte td, .rd-fuerte-td { font-weight: 600; }
+
+.rd-table .rd-grupo td {
+  padding: 8px 20px;
+  background: var(--bg-surface-alt);
+  font-size: 12.5px; font-weight: 600; color: var(--text-muted);
+}
+.rd-table .rd-grupo:hover td { background: var(--bg-surface-alt); }
+.rd-table .rd-igv td { color: var(--text-muted); font-weight: 400; }
+
+.rd-table tfoot td {
+  padding: 12px 20px;
+  background: var(--bg-surface-alt);
+  border-top: 1px solid var(--border-dark);
+  font-size: 13.5px; font-weight: 700; color: var(--text-main);
+}
+.rd-table tfoot td:first-child { text-align: right; color: var(--text-muted); font-weight: 600; }
+
+/* Sin registros: una línea discreta, no una caja grande */
+.rd-empty { padding: 16px 20px; font-size: 13px; color: var(--text-muted); }
+
+/* ---------- Formularios dentro de la tarjeta ---------- */
+.rd-form {
+  padding: 16px 20px 18px;
+  background: var(--bg-surface-alt);
+  border-top: 1px solid var(--border-light);
+}
+.rd-card > .rd-head + .rd-form { border-top: none; }
+.rd-form .field-row { margin-bottom: 0; }
+.rd-form .field-row + .field-row { margin-top: 12px; }
+.rd-form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.rd-error {
+  margin-top: 12px; padding: 9px 12px;
+  background: var(--danger-bg); color: var(--danger-text);
+  border: 1px solid var(--danger-border); border-radius: var(--radius-md);
+  font-size: 13px;
+}
+
+/* ---------- Resumen de cobro (panel derecho) ---------- */
+.rd-summary { padding: 22px 20px; gap: 0; font-variant-numeric: tabular-nums; }
+
+.rd-sum-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding-bottom: 14px; margin-bottom: 18px;
+  border-bottom: 1px solid var(--border-light);
+}
+.rd-sum-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-main); }
+
+/* Avance de cobro */
+.rd-progress { margin-bottom: 20px; }
+.rd-progress-top { display: flex; align-items: baseline; justify-content: space-between; font-size: 13px; color: var(--text-muted); }
+.rd-progress-top strong { font-size: 20px; font-weight: 700; color: var(--text-main); letter-spacing: -0.02em; }
+.rd-bar { height: 8px; margin: 8px 0 6px; background: var(--border-light); border-radius: 999px; overflow: hidden; }
+.rd-bar i { display: block; height: 100%; background: var(--primary); border-radius: 999px; transition: width .4s ease; }
+.rd-bar i.ok { background: #16a34a; }
+.rd-progress-sub { font-size: 12.5px; color: var(--text-muted); }
+
+/* Cuenta: cada línea suma o resta */
+.rd-calc { margin: 0 0 16px; }
+.rd-calc > div {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 0; font-size: 13.5px;
+}
+.rd-calc dt { color: var(--text-muted); }
+.rd-calc dd { margin: 0; font-weight: 600; color: var(--text-main); white-space: nowrap; }
+.rd-calc .cero dt, .rd-calc .cero dd { color: var(--text-light); font-weight: 500; }
+.rd-calc-total { margin: 4px 0; padding-top: 12px !important; border-top: 1px solid var(--border-dark); }
+.rd-calc-total dt { color: var(--text-main); font-weight: 600; }
+.rd-calc-total dd { font-size: 15px; font-weight: 700; }
+
+/* Saldo: lo único que destaca */
+.rd-saldo {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 16px 18px;
+  background: var(--primary); color: #fff;
+  border-radius: var(--radius-lg);
+}
+.rd-saldo span { font-size: 13px; font-weight: 500; opacity: .85; }
+.rd-saldo strong {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15;
+}
+.rd-saldo.ok { background: var(--success-bg); color: var(--success-text); border: 1px solid var(--success-border); }
+.rd-saldo.ok span { opacity: 1; font-weight: 600; }
+
+.rd-cta { width: 100%; justify-content: center; height: 42px; margin-top: 12px; }
+
+/* ---------- Tablet ---------- */
+@media (max-width: 1023px) {
+  .rd-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- Celular ---------- */
+@media (max-width: 767px) {
+  .rd-head { padding: 12px 16px; }
+  .rd-head-txt { flex-basis: 140px; }
+  .rd-body { padding: 16px; }
+  .rd-datos { grid-template-columns: 1fr; gap: 14px; }
+  .rd-dato-2 { grid-column: auto; }
+  .rd-table th, .rd-table td, .rd-table tfoot td { padding-left: 16px; padding-right: 16px; }
+  .rd-table .rd-col-del { padding-left: 0; }
+  .rd-empty { padding: 14px 16px; }
+  .rd-form { padding: 14px 16px 16px; }
+  .rd-form-actions .btn { flex: 1; justify-content: center; height: 44px; }
+  .rd-btn-add, .rd-btn-ghost { height: 38px; }
+  .rd-summary { padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .rd-cta { height: 46px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd-bar i { transition: none; }
+}
+/* =====================================================================
+   ANÁLISIS COMERCIAL (versión sobria) – prefijo an-
+   PEGAR AL FINAL del CSS global. Si pegaste la versión anterior (an-),
+   BÓRRALA primero: esta la reemplaza.
+   Ya no usa .ac-*, .kpi ni .table-card (puedes borrar ese bloque viejo).
+   ===================================================================== */
+
+/* ---------- Periodo ---------- */
+.an-filtro {
+  margin-bottom: 16px; padding: 12px 18px;
+  background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+}
+.an-filtro-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; }
+.an-filtro-ttl { display: inline-flex; align-items: center; gap: 6px; height: 34px; font-size: 13px; font-weight: 600; color: #374151; }
+.an-filtro-ttl svg { color: #9ca3af; }
+.an-fechas { display: flex; flex-wrap: wrap; gap: 10px; }
+.an-field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 500; color: #6b7280; }
+.an-date {
+  height: 34px; padding: 0 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff;
+  font: inherit; font-size: 13px; color: #111827; outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.an-date:focus { border-color: #1a56db; box-shadow: 0 0 0 3px rgba(26, 86, 219, .12); }
+.an-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.an-chip {
+  height: 34px; padding: 0 14px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff;
+  font: inherit; font-size: 13px; font-weight: 500; color: #4b5563; cursor: pointer; white-space: nowrap;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.an-chip:hover { border-color: #9ca3af; color: #111827; }
+.an-chip.on { border-color: #1a56db; background: #eff6ff; color: #1a56db; font-weight: 600; }
+.an-chip:focus-visible { outline: 2px solid #1a56db; outline-offset: 2px; }
+.an-filtro-err { margin-top: 10px; font-size: 12.5px; color: #b91c1c; }
+
+/* ---------- Indicadores ---------- */
+.an-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.an-kpi { padding: 16px 18px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; }
+.an-kpi-label { font-size: 13px; font-weight: 500; color: #6b7280; }
+.an-kpi-value { margin-top: 6px; font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; color: #111827; font-variant-numeric: tabular-nums; }
+.an-kpi-note { margin-top: 6px; font-size: 12px; color: #9ca3af; }
+
+/* ---------- Tarjeta y tablas ---------- */
+.an-card { margin-bottom: 16px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; }
+.an-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 14px 20px; border-bottom: 1px solid #f1f3f6; }
+.an-head-ttl { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; font-size: 14px; font-weight: 600; color: #111827; }
+.an-head-ttl svg { color: #9ca3af; }
+.an-count { padding: 2px 10px; border-radius: 20px; background: #f3f4f6; font-size: 12px; font-weight: 600; color: #6b7280; font-variant-numeric: tabular-nums; }
+
+.an-btn-excel {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px;
+  border: none; border-radius: 8px; background: #69AD23; color: #fff;
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  transition: background .15s;
+}
+.an-btn-excel:hover:not(:disabled) { background: #5a9a1d; }
+.an-btn-excel:disabled { opacity: .5; cursor: not-allowed; }
+.an-btn-excel:focus-visible { outline: 2px solid #3f6f12; outline-offset: 2px; }
+
+.an-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.an-table { width: 100%; min-width: 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.an-table thead th {
+  padding: 10px 20px; background: #f9fafb; border-bottom: 1px solid #e5e7eb;
+  text-align: left; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #6b7280;
+  white-space: nowrap;
+}
+.an-table td { padding: 12px 20px; border-bottom: 1px solid #f1f3f6; font-size: 13.5px; color: #374151; vertical-align: middle; }
+.an-table tbody tr:last-child td { border-bottom: none; }
+.an-table .r { text-align: right; white-space: nowrap; }
+.an-table tfoot td {
+  padding: 12px 20px; background: #f9fafb; border-top: 1px solid #e5e7eb; border-bottom: none;
+  font-size: 13.5px; font-weight: 700; color: #111827;
+}
+
+.an-ganadas { min-width: 600px; }
+.an-row { cursor: pointer; transition: background .12s; }
+.an-row:hover { background: #f9fafb; }
+.an-row:focus-visible { outline: 2px solid #1a56db; outline-offset: -2px; }
+.an-cli { font-size: 14px; font-weight: 600; color: #111827; line-height: 1.35; overflow-wrap: anywhere; }
+.an-num { font-weight: 600; color: #6b7280; }
+.an-proy { margin-top: 2px; font-size: 12.5px; color: #6b7280; overflow-wrap: anywhere; }
+.an-aprox { margin-left: 6px; font-size: 12px; color: #9ca3af; }
+.an-fuerte { font-weight: 600; color: #111827; }
+.an-table .neg { color: #b91c1c; }
+
+/* Columna "Ver" */
+.an-th-ver, .an-c-ver { width: 1%; padding-left: 0; white-space: nowrap; text-align: right; }
+.an-ver { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; color: #9ca3af; transition: color .12s; }
+.an-row:hover .an-ver, .an-row:focus-visible .an-ver { color: #1a56db; }
+.an-th-ver .sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+.an-estados { min-width: 380px; }
+.an-dot { display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: var(--c, #9ca3af); }
+.an-st-borrador { --c: #9ca3af; }
+.an-st-revision { --c: #f59e0b; }
+.an-st-aprobada { --c: #059669; }
+.an-st-enviada  { --c: #1a56db; }
+.an-st-ganada   { --c: #69AD23; }
+.an-st-anulada  { --c: #dc2626; }
+.an-estados tr.an-cero td { color: #9ca3af; }
+
+.an-nota { padding: 11px 20px; border-top: 1px solid #f1f3f6; font-size: 12px; line-height: 1.5; color: #6b7280; }
+.an-vacio { display: grid; justify-items: center; gap: 4px; padding: 40px 20px; text-align: center; color: #d1d5db; }
+.an-vacio b { margin-top: 6px; font-size: 14px; font-weight: 600; color: #111827; }
+.an-vacio span { font-size: 13px; color: #6b7280; }
+
+/* ---------- Tablet ---------- */
+@media (max-width: 1279px) {
+  .an-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .an-kpi { grid-column: span 2; }
+  .an-kpi:nth-child(n + 4) { grid-column: span 3; }
+}
+@media (max-width: 1023px) {
+  .an-chips { margin-left: 0; }
+}
+
+/* ---------- Celular ---------- */
+@media (max-width: 767px) {
+  .an-filtro { padding: 12px 14px; margin-bottom: 12px; }
+  .an-filtro-ttl { height: auto; }
+  .an-fechas { width: 100%; }
+  .an-field { flex: 1 1 140px; }
+  .an-date { height: 42px; font-size: 16px; }
+  .an-chips { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .an-chips::-webkit-scrollbar { display: none; }
+  .an-chip { flex-shrink: 0; height: 40px; }
+
+  .an-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .an-kpi, .an-kpi:nth-child(n + 4) { grid-column: auto; padding: 13px 14px; }
+  .an-kpi:last-child { grid-column: 1 / -1; }
+  .an-kpi-value { font-size: 21px; }
+
+  .an-card { margin-bottom: 12px; }
+  .an-head { padding: 12px 16px; }
+  .an-btn-excel { flex: 1 1 100%; justify-content: center; height: 44px; }
+
+  /* Ganadas: cada una es una tarjeta */
+  .an-ganadas { min-width: 0; }
+  .an-ganadas thead { display: none; }
+  .an-ganadas, .an-ganadas tbody, .an-ganadas tfoot, .an-ganadas tr, .an-ganadas td { display: block; width: 100%; }
+  .an-ganadas tbody tr { padding: 12px 16px; border-bottom: 1px solid #f1f3f6; }
+  .an-ganadas tbody tr:last-child { border-bottom: none; }
+  .an-ganadas td { padding: 3px 0; border: none; }
+  .an-ganadas td[data-label] { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .an-ganadas td[data-label]::before { content: attr(data-label); font-size: 12.5px; font-weight: 400; color: #6b7280; }
+  .an-ganadas .an-c-main { padding-bottom: 6px; }
+  .an-ganadas .an-c-ver { display: flex; justify-content: flex-end; padding-top: 6px; }
+  .an-ganadas tfoot td.an-c-ver { display: none; }
+  .an-ganadas tfoot tr { padding: 12px 16px; background: #f9fafb; border-top: 1px solid #e5e7eb; }
+  .an-ganadas tfoot td { padding: 3px 0; background: none; border: none; }
+  .an-ganadas tfoot td:first-child { padding-bottom: 6px; }
+
+  .an-estados { min-width: 0; }
+  .an-estados td, .an-estados thead th, .an-estados tfoot td { padding-left: 16px; padding-right: 16px; }
+  .an-nota { padding: 11px 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .an-row, .an-chip, .an-btn-excel { transition: none; }
+}
+
+/* =====================================================================
+   VENTAS Y COBROS (pages/VentasCobros.jsx) – prefijo vc-
+   PEGAR AL FINAL del CSS global.
+   Reutiliza lo que ya tienes: .an-kpi, .an-card, .an-table, .an-chip,
+   .an-field, .an-date, .an-row, .an-cli, .an-proy, .an-vacio, .inv-tabs
+   ===================================================================== */
+
+/* ---------- Indicadores (4) ---------- */
+.vc-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.an-kpi-value.verde { color: #15803d; }
+.an-kpi-value.ambar { color: #b45309; }
+
+/* ---------- Tarjeta: pestañas pegadas al borde ---------- */
+.an-card > .inv-tabs { margin-bottom: 0; padding: 0 16px; }
+
+/* ---------- Filtros ---------- */
+.vc-filters {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px;
+  padding: 14px 20px; background: #fafbfc; border-bottom: 1px solid #f1f3f6;
+}
+.vc-filters .an-chips { margin-left: 0; }
+.vc-proy .an-date { min-width: 200px; }
+
+/* ---------- Tabla ---------- */
+.vc-table { min-width: 760px; }
+.vc-fecha { color: #6b7280; white-space: nowrap; }
+.vc-pos { color: #15803d; font-weight: 600; }
+.vc-warn { color: #b45309; font-weight: 600; }
+.vc-muted { color: #9ca3af; }
+.vc-anulada { opacity: .55; }
+
+/* ---------- Comisiones: resumen por persona ---------- */
+.vc-personas { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 20px; border-bottom: 1px solid #f1f3f6; }
+.vc-persona {
+  display: flex; flex-direction: column; gap: 1px; min-width: 150px; padding: 10px 14px;
+  border: 1px solid #e5e7eb; border-radius: 10px; background: #fff;
+}
+.vc-persona span { font-size: 12.5px; color: #6b7280; }
+.vc-persona b { font-size: 17px; font-weight: 700; color: #111827; font-variant-numeric: tabular-nums; }
+.vc-persona small { font-size: 12px; color: #9ca3af; }
+
+/* ---------- Tablet ---------- */
+@media (max-width: 1023px) {
+  .vc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- Celular: cada fila es una tarjeta ---------- */
+@media (max-width: 767px) {
+  .vc-page { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .vc-page .header-right { display: none; }   /* ya existe el botón + flotante */
+
+  .vc-kpis { gap: 10px; margin-bottom: 12px; }
+
+  .vc-filters { padding: 12px 16px; }
+  .vc-filters .an-field { width: 100%; }
+  .vc-filters .an-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .vc-filters .an-chips::-webkit-scrollbar { display: none; }
+  .vc-filters .an-chip { flex-shrink: 0; height: 40px; }
+  .vc-proy .an-date { width: 100%; min-width: 0; height: 42px; font-size: 16px; }
+
+  .vc-personas { padding: 12px 16px; }
+  .vc-persona { flex: 1 1 140px; }
+
+  .vc-table { min-width: 0; }
+  .vc-table thead, .vc-table tfoot { display: none; }
+  .vc-table, .vc-table tbody, .vc-table tr, .vc-table td { display: block; width: 100%; }
+  .vc-table tbody tr { padding: 12px 16px; border-bottom: 1px solid #f1f3f6; }
+  .vc-table tbody tr:last-child { border-bottom: none; }
+  .vc-table td { padding: 3px 0; border: none; }
+  .vc-table td[data-label] { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .vc-table td[data-label]::before { content: attr(data-label); font-size: 12.5px; font-weight: 400; color: #6b7280; }
+  .vc-table .vc-c-main { padding-bottom: 6px; }
+  .vc-table .an-c-ver { display: flex; justify-content: flex-end; padding-top: 6px; }
+}
