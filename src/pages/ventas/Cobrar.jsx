@@ -2,13 +2,16 @@
 // Recibos internos: se generan desde una cotización GANADA (botón en Cotizaciones.jsx)
 // o directo aquí con "Nuevo recibo" (servicios o productos sin cotización).
 // Aquí se registran abonos, adicionales y descuentos (lo que cambia después) y se descarga el PDF.
-// El Total original del recibo no se modifica: adicionales y descuentos van aparte y se comparan con lo abonado.
+// El Total original del recibo no se modifica en los recibos de cotización: adicionales y descuentos van aparte
+// y se comparan con lo abonado. En los recibos personalizados (sin cotización) el detalle sí se puede editar.
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import {
   ArrowLeft, Search, X, FileDown, Plus, Minus, Trash2, Check, Eye, Pencil, Info, Wallet, FileText,
 } from "lucide-react";
-import { getRecibos, postRecibo, postAbono, deleteAbono, postLinea, deleteLinea, getCatalogo, putRecibo } from "../../api";
+import {
+  getRecibos, postRecibo, postAbono, deleteAbono, postLinea, deleteLinea, getCatalogo, putRecibo, putDetalleRecibo,
+} from "../../api";
 import { exportarRecibo, previsualizarRecibo } from "../../utils/exportarRecibo";
 import {
   calcRecibo, ESTADO_RECIBO, BANCOS, GRUPO_CAMBIOS, GRUPO_DESCUENTOS, fmt, dmy, hoyLocal,
@@ -758,6 +761,62 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
 
   const setCampo = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
+  // Detalle editable (solo recibos sin cotización)
+  const [edDet, setEdDet] = useState(false);
+  const [itemsDet, setItemsDet] = useState([]);
+  const [dtRevisar, setDtRevisar] = useState(false);
+  const [dtErr, setDtErr] = useState("");
+  const [dtOcupado, setDtOcupado] = useState(false);
+
+  const totalDet = r2(itemsDet.reduce((a, it) => a + subtotalDe(it), 0));
+
+  const abrirDetalle = () => {
+    setItemsDet(
+      (recibo.lineas || [])
+        .filter((l) => !EXTRAS.includes(l.grupo))
+        .map((l) => ({
+          id: Math.random().toString(36).slice(2),
+          nombre: l.nombre,
+          qty: String(l.qty),
+          precio: String(l.precio),
+        }))
+    );
+    setDtRevisar(false);
+    setDtErr("");
+    setEdDet(true);
+  };
+
+  const cambiarDet = (i, campo, valor) =>
+    setItemsDet((prev) => prev.map((it, j) => (j === i ? { ...it, [campo]: valor } : it)));
+  const cambiarDetNum = (i, campo, valor) => esDecimal(valor) && cambiarDet(i, campo, valor);
+  const agregarDet = () => setItemsDet((prev) => [...prev, nuevaLinea()]);
+  // Si solo queda una línea, se limpia en vez de borrarla
+  const quitarDet = (i) =>
+    setItemsDet((prev) => (prev.length === 1 ? [nuevaLinea()] : prev.filter((_, j) => j !== i)));
+
+  const guardarDetalle = async () => {
+    setDtRevisar(true);
+    if (itemsDet.some(incompleta)) return setDtErr("Completa o quita las líneas marcadas en rojo.");
+    const validas = itemsDet.filter(completa);
+    if (!validas.length) return setDtErr("Deja al menos un concepto con cantidad y precio.");
+    setDtOcupado(true);
+    setDtErr("");
+    try {
+      onChange(
+        await putDetalleRecibo(
+          recibo.id,
+          validas.map((it) => ({ nombre: it.nombre.trim(), qty: num(it.qty), precio: num(it.precio) }))
+        )
+      );
+      setEdDet(false);
+      onAviso("Detalle actualizado");
+    } catch (e) {
+      setDtErr(e.message);
+    } finally {
+      setDtOcupado(false);
+    }
+  };
+
   const abrirEdicion = () => {
     setForm({
       cliente: recibo.cliente || "",
@@ -1030,32 +1089,125 @@ function ReciboDetalle({ recibo, onChange, onAviso }) {
           )}
         </SeccionRd>
 
-        {/* ───────── DETALLE (lo acordado) ───────── */}
+        {/* ───────── DETALLE ───────── */}
         <SeccionRd
           icon={FileText}
           titulo="Detalle del recibo"
-          ayuda="Lo acordado al inicio. Estos montos no cambian."
-          monto={fmt(recibo.total)}
+          ayuda={editable ? "Conceptos y precios del recibo. Puedes editarlos." : "Lo acordado al inicio. Estos montos no cambian."}
+          monto={fmt(edDet ? totalDet : recibo.total)}
+          accion={
+            editable && !edDet ? (
+              <button className="rd-btn-ghost" onClick={abrirDetalle}>
+                <Pencil size={13} /> Editar
+              </button>
+            ) : null
+          }
         >
-          <div className="rd-table-wrap">
-            <table className="rd-table">
-              <thead>
-                <tr>
-                  <th>Concepto</th>
-                  <th className="r">Cant.</th>
-                  <th className="r">Costo</th>
-                  <th className="r">Subtotal</th>
-                </tr>
-              </thead>
-              <tbody>{filas}</tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={3}>Total original</td>
-                  <td className="r">{fmt(recibo.total)}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+          {!edDet ? (
+            <div className="rd-table-wrap">
+              <table className="rd-table">
+                <thead>
+                  <tr>
+                    <th>Concepto</th>
+                    <th className="r">Cant.</th>
+                    <th className="r">Costo</th>
+                    <th className="r">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>{filas}</tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={3}>Total original</td>
+                    <td className="r">{fmt(recibo.total)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          ) : (
+            <>
+              <div className="rd-table-wrap">
+                <table className="rd-table">
+                  <thead>
+                    <tr>
+                      <th>Concepto</th>
+                      <th className="r" style={{ width: 90 }}>Cant.</th>
+                      <th className="r" style={{ width: 120 }}>Costo unit.</th>
+                      <th className="r" style={{ width: 110 }}>Subtotal</th>
+                      <th className="rd-col-del"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {itemsDet.map((it, i) => {
+                      const mal = dtRevisar && incompleta(it);
+                      return (
+                        <tr key={it.id}>
+                          <td className="rd-td-input">
+                            <input
+                              type="text"
+                              className={`rd-input rd-input-nombre${mal ? " err" : ""}`}
+                              aria-label={`Concepto ${i + 1}`}
+                              placeholder="Ej: Cámara IP, instalación…"
+                              value={it.nombre}
+                              onChange={(e) => cambiarDet(i, "nombre", e.target.value)}
+                            />
+                          </td>
+                          <td className="rd-td-input">
+                            <input
+                              className={`rd-input num${mal ? " err" : ""}`}
+                              inputMode="decimal"
+                              aria-label={`Cantidad ${i + 1}`}
+                              value={it.qty}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => cambiarDetNum(i, "qty", e.target.value)}
+                            />
+                          </td>
+                          <td className="rd-td-input">
+                            <input
+                              className={`rd-input num${mal ? " err" : ""}`}
+                              inputMode="decimal"
+                              aria-label={`Precio unitario ${i + 1}`}
+                              placeholder="0.00"
+                              value={it.precio}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => cambiarDetNum(i, "precio", e.target.value)}
+                            />
+                          </td>
+                          <td className="r rd-fuerte-td">{subtotalDe(it).toFixed(2)}</td>
+                          <td className="rd-col-del">
+                            <button className="del-btn" onClick={() => quitarDet(i)} aria-label={`Quitar línea ${i + 1}`} title="Quitar línea">
+                              <Trash2 size={16} />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={3}>Total</td>
+                      <td className="r">{fmt(totalDet)}</td>
+                      <td />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+
+              <div className="rd-form">
+                <div>
+                  <button className="add-btn" onClick={agregarDet}>
+                    <Plus size={14} /> Agregar línea
+                  </button>
+                </div>
+                {dtErr && <div className="rd-error">{dtErr}</div>}
+                <div className="rd-form-actions">
+                  <button className="btn btn-primary" onClick={guardarDetalle} disabled={dtOcupado}>
+                    <Check size={16} /> {dtOcupado ? "Guardando…" : "Guardar cambios"}
+                  </button>
+                  <button className="btn" onClick={() => setEdDet(false)} disabled={dtOcupado}>Cancelar</button>
+                </div>
+              </div>
+            </>
+          )}
         </SeccionRd>
 
         {/* ───────── ADICIONALES (suman) ───────── */}
