@@ -33,6 +33,7 @@ const ORIGENES = [
 ];
 
 const ORIGENES_ELEGIBLES = ORIGENES.filter(o => !o.legacy);
+// prueba de nuevo cambio que no funciono
 
 const ESTADOS = [
   { key: 'nuevo', label: 'Nuevo', color: '#3b82f6', bg: '#eff6ff' },
