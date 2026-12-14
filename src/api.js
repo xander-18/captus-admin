@@ -208,8 +208,9 @@ export const deleteLead        = (id)       => apiFetch(`/api/leads/${id}`, { me
 export const syncReciboDeCotizacion = (cotizacionId, data) =>
   apiFetch(`/api/recibos/cotizacion/${encodeURIComponent(cotizacionId)}`, { method: 'PUT', body: JSON.stringify(data) });
 export const putRecibo = (id, data) => apiFetch(`/api/recibos/${id}`, { method: 'PUT', body: JSON.stringify(data) });
+
 export const putDetalleRecibo = (id, lineas) =>
-  request(`/recibos/${id}/detalle`, { method: "PUT", body: JSON.stringify({ lineas }) });
+  apiFetch(`/api/recibos/${id}/detalle`, { method: 'PUT', body: JSON.stringify({ lineas }) });
 
 
 
