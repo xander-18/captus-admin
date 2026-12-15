@@ -16,7 +16,8 @@ export function setRefreshHandler(fn) {
 
 export async function apiFetch(path, opts = {}, retry = true) {
   const headers = {
-    ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
+    // ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
     ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     ...opts.headers,
   };
@@ -212,11 +213,14 @@ export const putRecibo = (id, data) => apiFetch(`/api/recibos/${id}`, { method: 
 export const putDetalleRecibo = (id, lineas) =>
   apiFetch(`/api/recibos/${id}/detalle`, { method: 'PUT', body: JSON.stringify({ lineas }) });
 
-export async function subirImagenProducto(tipo, id, archivo) {
+export const subirImagenProducto = (tipo, id, archivo) => {
   const fd = new FormData();
   fd.append('imagen', archivo, 'foto.jpg');
-  // POST a /api/catalogo/productos/${tipo}/${id}/imagen con fd como body
-} 
+  return apiFetch(`/api/catalogo/productos/${tipo}/${encodeURIComponent(id)}/imagen`, {
+    method: 'POST',
+    body: fd,
+  });
+};
 
 
 export const asignarRol = (userId, rolId) =>
