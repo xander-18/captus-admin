@@ -212,7 +212,11 @@ export const putRecibo = (id, data) => apiFetch(`/api/recibos/${id}`, { method: 
 export const putDetalleRecibo = (id, lineas) =>
   apiFetch(`/api/recibos/${id}/detalle`, { method: 'PUT', body: JSON.stringify({ lineas }) });
 
-
+export async function subirImagenProducto(tipo, id, archivo) {
+  const fd = new FormData();
+  fd.append('imagen', archivo, 'foto.jpg');
+  // POST a /api/catalogo/productos/${tipo}/${id}/imagen con fd como body
+} 
 
 
 export const asignarRol = (userId, rolId) =>

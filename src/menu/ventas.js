@@ -4,10 +4,10 @@ const ventas = {
   label: 'Ventas',
   icon: ShoppingCart,
   children: [
+    { to: '/analisis', icon: FileText, label: 'Anailisis Comercial' },
     { to: '/cotizaciones', icon: FileText, label: 'Cotizaciones' },
     { to: '/cobrar',       icon: DollarSign,  label: 'Cuentas por cobrar' },
-    { to: '/almacen',      icon: Boxes,    label: 'Inventario' },
   ],
 };
-
+  
 export default ventas;

@@ -1,10 +1,13 @@
-import { Shield, UserCog,} from 'lucide-react';
+import { Boxes } from 'lucide-react';
+import { Settings, Wrench } from 'lucide-react';
 
 const operaciones = {
   label: 'Operaciones',
-  icon: Shield,
+  icon: Settings,
   children: [
-    { to: '/herramientas',       icon: UserCog,    label: 'Herramientas' },
+    { to: '/herramientas', icon: Wrench, label: 'Herramientas' },
+    { to: '/almacen',      icon: Boxes,    label: 'Inventario' },
+
   ],
 };
 

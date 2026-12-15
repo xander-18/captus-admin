@@ -4,16 +4,11 @@ import {
   createTheme,
   CssBaseline,
   Box,
-  AppBar,
-  Toolbar,
   Typography,
   TextField,
   InputAdornment,
   IconButton,
-  Avatar,
-  List,
   ListItemButton,
-  ListItemAvatar,
   ListItemText,
   Collapse,
   Chip,
@@ -38,6 +33,7 @@ import {
   Search,
   Plus,
   Copy,
+  Check,
   Eye,
   EyeOff,
   MoreVertical,
@@ -52,24 +48,32 @@ import {
 } from 'lucide-react';
 
 // ───────────────────────── Theme ─────────────────────────
+// Misma paleta y tipografía que el resto del dashboard (azul #1a56db, Inter, fondo #f5f6fa).
 const theme = createTheme({
   palette: {
     mode: 'light',
-    primary: { main: '#2F6FE4' },
+    primary: { main: '#1a56db', dark: '#1648c8' },
     secondary: { main: '#0D9488' },
     warning: { main: '#B45309' },
     error: { main: '#DC2626' },
-    background: { default: '#F7F8FA', paper: '#FFFFFF' },
-    text: { primary: '#111827', secondary: '#6B7280' }
+    background: { default: '#f5f6fa', paper: '#FFFFFF' },
+    text: { primary: '#111827', secondary: '#6B7280' },
+    divider: '#E5E7EB'
   },
-  shape: { borderRadius: 10 },
+  shape: { borderRadius: 8 },
   typography: {
-    fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    h6: { fontWeight: 700 }
+    fontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+    h6: { fontWeight: 600 },
+    button: { textTransform: 'none', fontWeight: 600 }
+  },
+  components: {
+    MuiButton: {
+      styleOverrides: { root: { boxShadow: 'none', '&:hover': { boxShadow: 'none' } } }
+    }
   }
 });
 
-const AVATAR_COLORS = ['#2F6FE4', '#0D9488', '#B45309', '#7C3AED', '#DB2777', '#0891B2', '#65A30D', '#DC2626'];
+const AVATAR_COLORS = ['#1a56db', '#0D9488', '#B45309', '#7C3AED', '#DB2777', '#0891B2', '#65A30D', '#DC2626'];
 const colorForName = (name) => {
   const sum = [...(name || '?')].reduce((a, c) => a + c.charCodeAt(0), 0);
   return AVATAR_COLORS[sum % AVATAR_COLORS.length];
@@ -91,136 +95,9 @@ const a = (device, user, password, o = {}) => ({
 });
 
 const DATA = [
-  ['ACCESOS GENÉRICOS', [
-    a('DVR DAHUA', 'admin', 'admin123'),
-    a('DVR HIKVISION', 'admin', 'Hik102030')
-  ]],
-  ['WILTON PRDO 3', [
-    a('HIKCONNECT', 'wiltonmotors9@gmail.com', '1020304050@v'),
-    a('DVR HIKVISION', 'admin', 'Hik12345')
-  ]],
-  ['KING REAL SECURITY', [
-    a('SERVIDOR', 'KR', 'KRCOM2024', { ip: '192.168.100.108' }),
-    a('CENTRO DE CONTROL', 'CENTRO', 'ccontrol1823', { ip: '192.168.100.141', note: 'CARPETA OPERACIONES - OFICINA OPERACIONES' }),
-    a('PC 02', 'KRSCON01', 'conta012025e', { ip: '192.168.100.42' }),
-    a('HIKCONNECT - PRINCIPAL', 'cclausen@krsecuritysac.com', 'Krsec123'),
-    a('HIKCONNECT - SECUNDARIO', 'jefedeoperacioneskrsecurity@gmail.com', '1020304050@Kr'),
-    a('DVR HIKVISION', 'admin', 'Hik102030'),
-    a('WIFI', 'KR SECURITY SAC', 'king1122'),
-    a('HUELLERO HIKVISION', 'admin', 'Hik102030'),
-    a('IVMS 4200', 'admin', 'Hik102030')
-  ]],
-  ['SERGAS VILLA EL SALVADOR', [a('DVR HIKVISION', 'admin', 'Belmon159')]],
-  ['SERGAS AMAUTA', [a('DVR HIKVISION', 'admin', 'Hik12345')]],
-  ['SERGAS CHINCHA', [a('HIKCONNECT - USUARIO SECUNDARIO', 'sergaschincha2026@gmail.com', '1020304050@v')]],
-  ['SERGAS GENERAL', [a('HIKCONNECT', '932500787', 'BELMON159@')]],
-  ['SERGAS CINEGUILLA', [
-    a('DVR 8CH', 'admin', 'BELMON159', { ip: '192.168.101.36' }),
-    a('DVR 4CH', 'admin', 'Hik102030', { ip: '192.168.101.34' })
-  ]],
-  ['ERLINDA NORABUENA', [a('APP ICSEE', 'seguridaddiciembre3@gmail.com', 'Admin@123')]],
-  ['JUAN CUBA', [a('APP SMART LIFE', 'juan.cuba.t10@gmail.com', '1020304050@v')]],
-  ['ALARMAS VALDIVIESO', [a('APP SMART LIFE', 'champiluisfelipe@gmail.com', '1020304050@v')]],
-  ['ASOC. EL BOSQUE', [
-    a('GMAIL', 'elbosquepachacamac@gmail.com', '1020304050@v'),
-    a('DMSS DAHUA/APP SMART LIFE', 'elbosquepachacamac@gmail.com', 'elbosquepachacamac@102030', { gp: 'elbosquepachacamac@102030' })
-  ]],
-  ['FUERZA POLICIAL ATE', [a('APP SMART LIFE', 'vecinosfuerzapolicial@gmail.com', '1020304050@v')]],
-  ['MILAGROS VALDIVIA', [a('APP SMART LIFE', 'mgcamayo20.22@gmail.com', 'Mariafeypaz04')]],
-  ['PARQUE CACERES SJM', [
-    a('DVR HIKVISION', 'admin', 'Hik102030@'),
-    a('HIKCONNECT - PRINCIPAL', 'pqllamitas@gmail.com', '1020304050@v'),
-    a('HIKCONNECT - SECUNDARIO', 'parquelallamita@gmail.com', '1020304050@v')
-  ]],
-  ['PARQUE PERÚ', [
-    a('HIKCONNECT - PRINCIPAL', 'parqueperu01@gmail.com', '102030@vperu', { gp: '1020304050@v' }),
-    a('HIKCONNECT - SECUNDARIO', 'parqueperu02@gmail.com', '102030@vperu', { gp: '1020304050@v' })
-  ]],
-  ['LEYLI CORAZON', [
-    a('DMSS DAHUA', 'leylicorazon13@gmail.com', '1020304050@Vv'),
-    a('DVR DAHUA - CENTRO', 'admin', 'admin123', { sn: '7H02939PAZ6D270' }),
-    a('DVR DAHUA - CALLAO', 'admin', 'admin123', { sn: '8E0820CPAZCE61D' }),
-    a('DVR DAHUA - ALMACEN', 'admin', 'admin123', { sn: '7A09753PAZ48EBD' })
-  ]],
-  ['VICTOR MARTIN CASTRO', [a('DVR HIKVISION', 'admin', 'Hik102030')]],
-  ['URB. SANTA MARIA - CARABAYLLO', [a('SMART PLUG EZVIZ', 'santamarialarma@gmail.com', '1020304050@v')]],
-  ['SRA. GINA - CALLE PISAGUA', [a('APP NEXXT', 'callepisagua@gmail.com', '1020304050v')]],
-  ['SRA. GINA - GORRIONCITO', [a('DVR DAHUA', 'admin', 'admin123')]],
-  ['SRA. GENESIS ALVARADO', [a('DVR HIKVISION', 'admin', 'Hik102030')]],
-  ['LOS PINOS SANTA ANITA', [
-    a('DVR HIKVISION', 'admin', 'Hik102030'),
-    a('CAMARA IP', 'admin', 'Hik102030'),
-    a('HIKCONNECT - PRINCIPAL', 'lospinosparque02@gmail.com', '1020304050@v'),
-    a('HIKCONNECT - SECUNDARIO 1', 'lospinosparque03@gmail.com', '102030@c%'),
-    a('HIKCONNECT - SECUNDARIO 2', 'lospinosparque04@gmail.com', '102030@ca%'),
-    a('HIKCONNECT - SECUNDARIO 3', 'lospinosparque05@gmail.com', '102030@cap%'),
-    a('APP SMART LIFE', 'lospinosparque02@gmail.com', '1020304050@v')
-  ]],
-  ['ROSA CHOY - SANTA ANITA', [a('DVR HIKVISION', 'admin', 'Hik102030')]],
-  ['ROSA CHOY - MERCADO', [a('DVR HIKVISION', 'admin', 'admin123')]],
-  ['UNIDAD VILLA - LAS TORRES', [
-    a('DVR DAHUA', 'admin', 'ocho8888'),
-    a('DMSS - PRINCIPAL', 'villatransportes227@gmail.com', '1020304050@v'),
-    a('DMSS - SECUNDARIO', 'lastorresunidaddevilla@gmail.com', '1020304050@v'),
-    a('DMSS - SECUNDARIO', 'nicolasaunidadvilla@gmail.com', '1020304050@v')
-  ]],
-  ['UNIDAD VILLA - MIYASHIRO', [a('DMSS DAHUA', 'miyashirounidadvilla@gmail.com', '1020304050@v')]],
-  ['EDUARDO VENEGAS', [a('DVR HIKVISION', 'admin', 'Hik102030')]],
-  ['BOMBONAZO ANGAMOS/AVIACIÓN', [
-    a('DVR HIKVISION', 'admin', 'admin123'),
-    a('HIKCONNECT', 'Ingresado por Cliente', 'Ingresado por Cliente')
-  ]],
-  ['RECYCLEAN - SR. PERCY', [
-    a('DVR HIKVISION', 'admin', 'Hik102030'),
-    a('HIKCONNECT', 'eurociclax@gmail.com', 'p3rc1r0ja5*')
-  ]],
-  ['CREPIER - VILLA EL SALVADOR', [
-    a('NVR HIKVISION', 'admin', 'Crepier2025'),
-    a('HIKCONNECT', 'angel.contreras@crepier.com', 'Pierina1145')
-  ]],
-  ['JESUS TRUCIOS - LOS OLIVOS', [a('DVR HIKVISION', 'admin', '159457.jesus')]],
-  ['WILLY AVILA - LURIN', [
-    a('DVR DAHUA', 'admin', 'admin123'),
-    a('ROUTER HIKVISION', 'HIKVISION_1208', '1020304050@v')
-  ]],
-  ['ORG VEC SANTA ROSA - VMT', [
-    a('RF3 SMART 1', 'PRINCIPAL', '1234'),
-    a('RF3 SMART 2', 'CALLE LAS AMERICAS', '1111')
-  ]],
-  ['JESUS JOEL - VES', [
-    a('DVR DAHUA TIENDA', 'admin', 'Admin102030'),
-    a('DVR DAHUA TALLER', 'admin', 'Admin102030'),
-    a('DMSS', 'PRIVADO', 'PRIVADO', { note: 'LO GESTIONO EL USUARIO' })
-  ]],
-  ['VALDERA - SJM', [a('ICSEE', 'valderapingo78@gmail.com', '1020304050@Vv')]],
-  ['SRA. HERRERA - CHORRILLOS', [a('DVR HIKVISION', 'admin', 'Hik102030')]],
-  ['CORPORACION JOTA - PARURO', [a('MESH HIKVISION', 'ALAMACEN-JOTA', 'Jota17@@')]],
-  ['LOS PORTALES DE JAVIER PRADO - ATE', [a('APP SHOCTIX RF3 SMART', 'javierpradoportales@gmail.com', 'PORTALES1')]],
-  ['SRA MELINA', [a('REPETIDORES', 'ALEXA, SALVADOR, SALA', '1020304050@')]],
-  ['MIGUEL HENDRICH - VES', [a('DVR HIKVISION', 'admin', 'Hik102030')]],
-  ['LA CASA DEL POLLO', [a('HIKCONNECT', 'luismary.barreto30@gmail.com', 'LacasadelPollo90')]],
-  ['FERRETERIA CRUZ DE MOTUPE', [
-    a('DVR HIKVISION', 'admin', 'Hik102030'),
-    a('HIKCONNECT', 'ferreteriacruzdemotupe0@gmail.com', '1020304050@v', { gp: '1020304050@v' })
-  ]],
-  ['BELEN - SURCO', [a('ROUTER HIKVISION', 'INTERNET', 'yybt5526')]],
-  ['CALLE SUECIA - PROF. MANUEL', [
-    a('SMART DMS', 'admin', 'Hik12345', { sn: '7D0C9EDPAZ0D1B1' }),
-    a('SMART DMS', 'admin', 'admin123', { gp: '1020304050@v', sn: '8E0820CPAZFDC1E' })
-  ]],
-  ['CALLE PISAGUA', [
-    a('SMART DMS', 'admin', 'Hik12345', { gp: '1020304050@v', gmail: 'callepisagua@gmail.com' }),
-    a('CORREO', 'fabian1112070@gmail.com', 'v14059128@')
-  ]],
-  ['AGUILERA - CALLE ITALIA', [
-    a('GMAIL', 'italiaaguilera4@gmail.com', '1020304050@'),
-    a('SMART LIFE', 'italiaaguilera4@gmail.com', '1020304050@v')
-  ]],
-  ['MILAGRO CUENTA MICROSOFT', [a('CORREO', 'butilerjonathan@hotmail.com', '1020304050@vV')]],
-  ['PARQUE ELOISA ANGULO', [a('CORREO', 'parqueeloisaangulo@gmail.com', '1020304050@v')]],
-  ['JONATHAN SMP GYM', [a('DVR HIKVISION', 'admin', 'Hik102030')]],
-  ['URSULA - SURQUILLO CM', [a('DVR HIKVISION', 'admin', 'Hik102030')]],
-  ['CALLE 2 DE MAYO VMT NUEVA ESPERANZA', [a('SHOCTIX', 'calle02demayo@gmail.com', '1784', { gp: '1020304050@v' })]]
+  // ⬇⬇⬇ PEGA AQUÍ, SIN CAMBIOS, el contenido de tu `const DATA = [ ... ]` actual ⬇⬇⬇
+  // (No lo reescribí para no arriesgar errores en las credenciales.)
+  // Si ya abriste la página en este navegador, los datos guardados (localStorage) se mantienen aunque esto quede vacío.
 ];
 
 const initialClients = DATA.map(([client, items], ci) => ({
@@ -273,45 +150,225 @@ async function copyText(text) {
   }
 }
 
+// ───────────────────────── Formato de lo que se copia ─────────────────────────
+// Para cambiar cómo sale el texto copiado, edita solo estas dos funciones.
+
+// Una pareja (usuario + contraseña):
+//   Usuario: admin
+//   Contraseña: Hik102030
+const pairText = (rows) =>
+  rows.filter(r => r.value).map(r => `${r.label}: ${r.value}`).join('\n');
+
+// Todo el acceso (todas las parejas + IP, serial y nota):
+//   KING REAL SECURITY – DVR HIKVISION
+//   Usuario: admin
+//   Contraseña: Hik102030
+//   IP: 192.168.100.108
+const accessText = (client, access, pairs) =>
+  [
+    `${client} – ${access.device}`,
+    ...pairs.map(p => pairText(p.rows)),
+    access.ip && `IP: ${access.ip}`,
+    access.serial && `S/N: ${access.serial}`,
+    access.note && `Nota: ${access.note}`
+  ].filter(Boolean).join('\n');
+
 // ───────────────────────── Línea con su botón de copiar ─────────────────────────
-// Copia SOLO el valor de esta línea.
+// Un clic sobre el valor (o sobre el icono) copia SOLO esa línea.
 function CopyLine({ label, value, secret, onCopy, color }) {
   const [show, setShow] = useState(false);
+  const [copied, setCopied] = useState(false);
   if (!value) return null;
   const hidden = secret && !show;
 
+  const handleCopy = async () => {
+    const ok = await onCopy(value, label);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1200);
+    }
+  };
+
   return (
-    <Stack direction="row" alignItems="center" spacing={0.5} sx={{ minHeight: 32 }}>
-      <Typography variant="caption" color="text.secondary" sx={{ width: 72, flexShrink: 0 }}>
+    <Stack direction="row" alignItems="center" spacing={0.5} sx={{ minHeight: 36 }}>
+      <Typography sx={{ width: 84, flexShrink: 0, fontSize: 12, fontWeight: 500, color: 'text.secondary' }}>
         {label}
       </Typography>
-      <Typography
+      <Box
+        onClick={handleCopy}
+        title="Clic para copiar"
         sx={{
           flexGrow: 1,
           minWidth: 0,
-          fontFamily: 'monospace',
-          fontSize: '0.88rem',
-          fontWeight: 600,
-          color: color || 'text.primary',
-          wordBreak: 'break-all'
+          cursor: 'pointer',
+          px: 1,
+          py: 0.5,
+          borderRadius: '6px',
+          transition: 'background-color .12s',
+          '&:hover': { bgcolor: '#EEF2F7' }
         }}
       >
-        {hidden ? '••••••••' : value}
-      </Typography>
+        <Typography
+          sx={{
+            fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+            fontSize: '0.85rem',
+            fontWeight: 600,
+            color: color || 'text.primary',
+            wordBreak: 'break-all'
+          }}
+        >
+          {hidden ? '••••••••••' : value}
+        </Typography>
+      </Box>
       {secret && (
-        <IconButton size="small" onClick={() => setShow(s => !s)} title="Ver/Ocultar">
-          {show ? <EyeOff size={17} /> : <Eye size={17} />}
+        <IconButton size="small" onClick={() => setShow(s => !s)} title={show ? 'Ocultar' : 'Ver'} sx={{ color: 'text.secondary' }}>
+          {show ? <EyeOff size={16} /> : <Eye size={16} />}
         </IconButton>
       )}
       <IconButton
         size="small"
-        onClick={() => onCopy(value, label)}
+        onClick={handleCopy}
         title={`Copiar ${label.toLowerCase()}`}
-        sx={{ color: 'primary.main' }}
+        sx={{ color: copied ? '#15803D' : 'primary.main' }}
       >
-        <Copy size={17} />
+        {copied ? <Check size={16} /> : <Copy size={16} />}
       </IconButton>
     </Stack>
+  );
+}
+
+// ───────────────────────── Tarjeta de un acceso ─────────────────────────
+// Cada acceso puede tener hasta DOS parejas de credenciales (principal y Gmail).
+// Cada pareja tiene su botón "Copiar ambos"; "Copiar todo" junta todas.
+function AccessCard({ client, access, onCopy, onMenu }) {
+  const userLabel = (access.user || '').includes('@') ? 'Correo' : 'Usuario';
+
+  const pairs = [];
+  if (access.user || access.password) {
+    pairs.push({
+      key: 'main',
+      title: 'Credenciales',
+      done: `${userLabel} y contraseña copiados`,
+      rows: [
+        { label: userLabel, value: access.user },
+        { label: 'Contraseña', value: access.password, secret: true }
+      ]
+    });
+  }
+  if (access.gmail || access.gmailPassword) {
+    pairs.push({
+      key: 'gmail',
+      title: 'Gmail',
+      done: 'Gmail y clave copiados',
+      rows: [
+        { label: 'Gmail', value: access.gmail },
+        { label: 'Clave Gmail', value: access.gmailPassword, secret: true }
+      ]
+    });
+  }
+
+  const hasExtras = access.ip || access.serial || access.note;
+  const showAll = pairs.length > 1 || hasExtras;
+
+  return (
+    <Box
+      sx={{
+        bgcolor: '#F8FAFC',
+        border: '1px solid #E2E8F0',
+        borderRadius: '10px',
+        p: 1.5,
+        minWidth: 0
+      }}
+    >
+      <Stack direction="row" alignItems="center" spacing={1}>
+        <Typography sx={{ flexGrow: 1, minWidth: 0, fontWeight: 700, fontSize: '0.9rem' }} noWrap title={access.device}>
+          {access.device}
+        </Typography>
+        {showAll && (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<Copy size={14} />}
+            onClick={() => onCopy(accessText(client, access, pairs), 'Acceso', 'Acceso completo copiado')}
+            title="Copia credenciales, IP, serial y nota"
+            sx={{ fontSize: 12, py: 0.25, px: 1, borderColor: '#CBD5E1', color: 'text.primary', bgcolor: '#fff', '&:hover': { borderColor: 'primary.main', bgcolor: '#EFF6FF' } }}
+          >
+            Copiar todo
+          </Button>
+        )}
+        <IconButton size="small" onClick={onMenu} title="Más opciones" sx={{ color: 'text.secondary' }}>
+          <MoreVertical size={17} />
+        </IconButton>
+      </Stack>
+
+      {pairs.map((p, i) => {
+        const both = p.rows.every(r => r.value);
+        return (
+          <Box
+            key={p.key}
+            sx={{ mt: 1, pt: i === 0 ? 0 : 1, borderTop: i === 0 ? 'none' : '1px dashed #CBD5E1' }}
+          >
+            <Stack direction="row" alignItems="center" sx={{ mb: 0.25 }}>
+              <Typography
+                sx={{ flexGrow: 1, fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#94A3B8' }}
+              >
+                {p.title}
+              </Typography>
+              {both && (
+                <Button
+                  size="small"
+                  startIcon={<Copy size={14} />}
+                  onClick={() => onCopy(pairText(p.rows), p.title, p.done)}
+                  title={`Copia ${p.rows[0].label.toLowerCase()} y ${p.rows[1].label.toLowerCase()} juntos`}
+                  sx={{
+                    fontSize: 12,
+                    py: 0.25,
+                    px: 1,
+                    minWidth: 0,
+                    color: 'primary.main',
+                    bgcolor: '#EFF6FF',
+                    '&:hover': { bgcolor: '#DBEAFE' }
+                  }}
+                >
+                  Copiar ambos
+                </Button>
+              )}
+            </Stack>
+            {p.rows.map(r => (
+              <CopyLine key={r.label} label={r.label} value={r.value} secret={r.secret} onCopy={onCopy} />
+            ))}
+          </Box>
+        );
+      })}
+
+      {hasExtras && (
+        <Stack direction="row" spacing={0.75} flexWrap="wrap" sx={{ mt: 1, rowGap: 0.5 }}>
+          {access.ip && (
+            <Chip
+              size="small" variant="outlined" clickable
+              label={`IP ${access.ip}`}
+              onClick={() => onCopy(access.ip, 'IP')}
+              sx={{ fontSize: '0.75rem', height: 24, bgcolor: '#fff' }}
+            />
+          )}
+          {access.serial && (
+            <Chip
+              size="small" variant="outlined" clickable
+              label={`S/N ${access.serial}`}
+              onClick={() => onCopy(access.serial, 'Serial')}
+              sx={{ fontSize: '0.75rem', height: 24, bgcolor: '#fff' }}
+            />
+          )}
+          {access.note && (
+            <Chip
+              size="small" variant="outlined"
+              label={access.note}
+              sx={{ fontSize: '0.75rem', height: 24, maxWidth: '100%', bgcolor: '#fff' }}
+            />
+          )}
+        </Stack>
+      )}
+    </Box>
   );
 }
 
@@ -379,10 +436,13 @@ function PasswordApp() {
   // ── helpers ──
   const toast = (message, severity = 'success') => setSnackbar({ open: true, message, severity });
 
-  const copy = async (text, label) => {
-    if (!text) return;
+  // Copia `text`. Devuelve true/false para que quien llama pueda mostrar su propio aviso.
+  // `done` (opcional) es el mensaje de éxito; si no se pasa, sale "<label> copiado".
+  const copy = async (text, label, done) => {
+    if (!text) return false;
     const ok = await copyText(text);
-    toast(ok ? `${label} copiado` : `No se pudo copiar ${label.toLowerCase()}`, ok ? 'success' : 'error');
+    toast(ok ? (done || `${label} copiado`) : `No se pudo copiar ${label.toLowerCase()}`, ok ? 'success' : 'error');
+    return ok;
   };
 
   const toggleExpanded = (clientId) => {
@@ -506,19 +566,45 @@ function PasswordApp() {
   // ───────────────────────── Render ─────────────────────────
   return (
     <Box sx={{ bgcolor: 'background.default', minHeight: '100vh', pb: 10 }}>
-      <AppBar position="sticky" elevation={0} sx={{ bgcolor: 'primary.main' }}>
-        <Toolbar sx={{ gap: 1 }}>
-          <Box sx={{ bgcolor: 'rgba(255,255,255,0.15)', borderRadius: '10px', p: 0.8, display: 'flex' }}>
-            <Lock size={20} color="#fff" />
-          </Box>
-          <Typography variant="h6" sx={{ flexGrow: 1, color: '#fff', fontSize: '1.1rem' }}>
-            Accesos
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.85)' }}>
-            {filteredClients.length} clientes · {totalAccesses} accesos
-          </Typography>
-        </Toolbar>
-        <Box sx={{ px: 2, pb: 1.5 }}>
+      {/* ── Cabecera: igual que las demás pantallas del dashboard, fija al hacer scroll ── */}
+      <Box
+        sx={{
+          position: 'sticky',
+          top: 'calc(var(--topbar-h, 0px) + env(safe-area-inset-top, 0px))',
+          zIndex: 10,
+          bgcolor: 'background.default',
+          pt: { xs: 1.5, md: 0 },
+          pb: 1.5
+        }}
+      >
+        <Box sx={{ maxWidth: 1000, mx: 'auto', px: { xs: 1.5, md: 0 } }}>
+          <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1.5 }}>
+            <Box
+              sx={{
+                width: 40, height: 40, borderRadius: '10px', bgcolor: 'primary.main', flexShrink: 0,
+                display: 'flex', alignItems: 'center', justifyContent: 'center'
+              }}
+            >
+              <Lock size={20} color="#fff" />
+            </Box>
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Typography sx={{ fontSize: 18, fontWeight: 600, lineHeight: 1.2, color: 'text.primary' }}>
+                Accesos
+              </Typography>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }}>
+                {filteredClients.length} {filteredClients.length === 1 ? 'cliente' : 'clientes'} · {totalAccesses} {totalAccesses === 1 ? 'acceso' : 'accesos'}
+              </Typography>
+            </Box>
+            <Button
+              variant="contained"
+              startIcon={<Plus size={16} />}
+              onClick={openNewClient}
+              sx={{ display: { xs: 'none', sm: 'inline-flex' }, height: 36, px: 2 }}
+            >
+              Nuevo cliente
+            </Button>
+          </Stack>
+
           <TextField
             fullWidth
             size="small"
@@ -526,20 +612,25 @@ function PasswordApp() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             sx={{
-              bgcolor: '#fff',
-              borderRadius: 2,
-              '& .MuiOutlinedInput-root': { borderRadius: 2 },
-              '& fieldset': { border: 'none' }
+              '& .MuiOutlinedInput-root': {
+                bgcolor: '#fff',
+                borderRadius: '8px',
+                fontSize: { xs: 16, sm: 14 },
+                '& fieldset': { borderColor: '#CBD5E1' },
+                '&:hover fieldset': { borderColor: '#94A3B8' },
+                '&.Mui-focused fieldset': { borderColor: 'primary.main', borderWidth: 1 },
+                '&.Mui-focused': { boxShadow: '0 0 0 3px rgba(26,86,219,.12)' }
+              }
             }}
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <Search size={18} color={muiTheme.palette.text.secondary} />
+                  <Search size={17} color="#94A3B8" />
                 </InputAdornment>
               ),
               endAdornment: searchTerm && (
                 <InputAdornment position="end">
-                  <IconButton size="small" onClick={() => setSearchTerm('')}>
+                  <IconButton size="small" onClick={() => setSearchTerm('')} aria-label="Limpiar búsqueda">
                     <X size={16} />
                   </IconButton>
                 </InputAdornment>
@@ -547,39 +638,63 @@ function PasswordApp() {
             }}
           />
         </Box>
-      </AppBar>
+      </Box>
 
       {/* ── Lista agrupada por cliente ── */}
-      <Box sx={{ maxWidth: 720, mx: 'auto', px: { xs: 0, sm: 2 }, pt: 1 }}>
+      <Box sx={{ maxWidth: 1000, mx: 'auto', px: { xs: 1.5, md: 0 }, pt: 0.5 }}>
         {pagedClients.length === 0 && (
-          <Box sx={{ textAlign: 'center', py: 8, color: 'text.secondary' }}>
-            <Search size={40} style={{ opacity: 0.4, marginBottom: 12 }} />
-            <Typography>No se encontraron resultados.</Typography>
+          <Box
+            sx={{
+              textAlign: 'center', py: 8, color: 'text.secondary',
+              bgcolor: '#fff', border: '1px dashed #CBD5E1', borderRadius: '12px'
+            }}
+          >
+            <Search size={36} style={{ opacity: 0.4, marginBottom: 12 }} />
+            <Typography sx={{ fontWeight: 600, color: 'text.primary' }}>No se encontraron resultados</Typography>
             <Typography variant="body2">Intenta con otra palabra o agrega un nuevo cliente.</Typography>
           </Box>
         )}
 
         {pagedClients.map((clientEntry) => {
           const isOpen = expanded.has(clientEntry.id);
+          const color = colorForName(clientEntry.client);
           return (
             <Paper
               key={clientEntry.id}
               elevation={0}
-              sx={{ mb: 1.25, border: '1px solid #E5E7EB', borderRadius: 2.5, overflow: 'hidden', bgcolor: 'background.paper' }}
+              sx={{
+                mb: 1.25,
+                border: '1px solid',
+                borderColor: isOpen ? '#BFDBFE' : '#E5E7EB',
+                borderRadius: '12px',
+                overflow: 'hidden',
+                bgcolor: 'background.paper',
+                transition: 'border-color .15s'
+              }}
             >
-              <ListItemButton onClick={() => toggleExpanded(clientEntry.id)} sx={{ py: 1.4 }}>
-                <ListItemAvatar>
-                  <Avatar sx={{ bgcolor: colorForName(clientEntry.client), fontSize: '0.85rem', fontWeight: 700 }}>
-                    {initialsForName(clientEntry.client)}
-                  </Avatar>
-                </ListItemAvatar>
+              <ListItemButton onClick={() => toggleExpanded(clientEntry.id)} sx={{ py: 1.25, px: 1.75 }}>
+                <Box
+                  sx={{
+                    width: 40, height: 40, borderRadius: '10px', mr: 1.5, flexShrink: 0,
+                    bgcolor: `${color}1A`, color,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: '0.8rem', fontWeight: 700
+                  }}
+                >
+                  {initialsForName(clientEntry.client)}
+                </Box>
                 <ListItemText
                   primary={clientEntry.client}
                   secondary={`${clientEntry.accesses.length} ${clientEntry.accesses.length === 1 ? 'acceso' : 'accesos'}`}
-                  primaryTypographyProps={{ fontWeight: 600, fontSize: '0.95rem' }}
+                  primaryTypographyProps={{ fontWeight: 600, fontSize: '0.95rem', noWrap: true }}
                   secondaryTypographyProps={{ fontSize: '0.8rem' }}
                 />
-                <IconButton size="small" onClick={(e) => { e.stopPropagation(); openQuickAdd(clientEntry); }} sx={{ mr: 0.5 }} title="Añadir equipo">
+                <IconButton
+                  size="small"
+                  onClick={(e) => { e.stopPropagation(); openQuickAdd(clientEntry); }}
+                  sx={{ mr: 0.5, color: 'text.secondary' }}
+                  title="Añadir equipo"
+                >
                   <Plus size={18} />
                 </IconButton>
                 {isOpen ? <ChevronDown size={20} color="#9CA3AF" /> : <ChevronRight size={20} color="#9CA3AF" />}
@@ -587,57 +702,24 @@ function PasswordApp() {
 
               <Collapse in={isOpen} timeout={150} unmountOnExit>
                 <Divider />
-                <List disablePadding>
+                <Box
+                  sx={{
+                    p: 1.5,
+                    display: 'grid',
+                    gap: 1.25,
+                    gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }
+                  }}
+                >
                   {clientEntry.accesses.map((access) => (
-                    <Box key={access.id} sx={{ px: 2, py: 1.25, borderBottom: '1px solid #F3F4F6', '&:last-of-type': { borderBottom: 'none' } }}>
-                      <Stack direction="row" alignItems="center">
-                        <Typography sx={{ flexGrow: 1, fontWeight: 700, fontSize: '0.9rem' }} noWrap>
-                          {access.device}
-                        </Typography>
-                        <IconButton size="small" onClick={(e) => openMenu(e, clientEntry, access)} title="Más opciones">
-                          <MoreVertical size={17} />
-                        </IconButton>
-                      </Stack>
-
-                      <CopyLine
-                        label={(access.user || '').includes('@') ? 'Correo' : 'Usuario'}
-                        value={access.user}
-                        onCopy={copy}
-                      />
-                      <CopyLine label="Contraseña" value={access.password} secret onCopy={copy} color="#B45309" />
-                      <CopyLine label="Gmail" value={access.gmail} onCopy={copy} />
-                      <CopyLine label="Clave Gmail" value={access.gmailPassword} secret onCopy={copy} color="#B45309" />
-
-                      {(access.ip || access.serial || access.note) && (
-                        <Stack direction="row" spacing={0.75} flexWrap="wrap" sx={{ mt: 0.6, rowGap: 0.5 }}>
-                          {access.ip && (
-                            <Chip
-                              size="small" variant="outlined" clickable
-                              label={`IP ${access.ip}`}
-                              onClick={() => copy(access.ip, 'IP')}
-                              sx={{ fontSize: '0.75rem', height: 24 }}
-                            />
-                          )}
-                          {access.serial && (
-                            <Chip
-                              size="small" variant="outlined" clickable
-                              label={`S/N ${access.serial}`}
-                              onClick={() => copy(access.serial, 'Serial')}
-                              sx={{ fontSize: '0.75rem', height: 24 }}
-                            />
-                          )}
-                          {access.note && (
-                            <Chip
-                              size="small" variant="outlined"
-                              label={access.note}
-                              sx={{ fontSize: '0.75rem', height: 24, maxWidth: '100%' }}
-                            />
-                          )}
-                        </Stack>
-                      )}
-                    </Box>
+                    <AccessCard
+                      key={access.id}
+                      client={clientEntry.client}
+                      access={access}
+                      onCopy={copy}
+                      onMenu={(e) => openMenu(e, clientEntry, access)}
+                    />
                   ))}
-                </List>
+                </Box>
               </Collapse>
             </Paper>
           );
@@ -656,11 +738,11 @@ function PasswordApp() {
         )}
       </Box>
 
-      {/* ── Agregar cliente ── */}
+      {/* ── Agregar cliente (solo celular; en escritorio está el botón de la cabecera) ── */}
       <Fab
         color="primary"
         onClick={openNewClient}
-        sx={{ position: 'fixed', bottom: 24, right: 24 }}
+        sx={{ position: 'fixed', bottom: 24, right: 24, display: { xs: 'flex', sm: 'none' } }}
         aria-label="Agregar cliente"
       >
         <Plus size={24} />
@@ -685,7 +767,7 @@ function PasswordApp() {
 
       {/* ── Crear / editar cliente ── */}
       <Dialog open={isModalOpen} onClose={closeModal} fullScreen={isMobile} fullWidth maxWidth="sm">
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: '1.05rem', fontWeight: 600 }}>
           {isMobile && (
             <IconButton edge="start" onClick={closeModal} sx={{ mr: 0.5 }}>
               <X size={20} />
@@ -705,7 +787,7 @@ function PasswordApp() {
             placeholder="Ej. King Real Security"
             value={formClient}
             onChange={(e) => setFormClient(e.target.value)}
-            sx={{ mb: 3 }}
+            sx={{ mb: 3, mt: 0.5 }}
             autoFocus
           />
           <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 700 }}>
@@ -713,7 +795,7 @@ function PasswordApp() {
           </Typography>
           <Stack spacing={2}>
             {formAccesses.map((access, index) => (
-              <Paper key={access.id} variant="outlined" sx={{ p: 2, borderRadius: 2, position: 'relative', bgcolor: '#FAFAFA' }}>
+              <Paper key={access.id} variant="outlined" sx={{ p: 2, borderRadius: '10px', position: 'relative', bgcolor: '#F8FAFC' }}>
                 {formAccesses.length > 1 && (
                   <IconButton
                     size="small"
@@ -727,40 +809,48 @@ function PasswordApp() {
                   <TextField
                     fullWidth size="small" label="Dispositivo / acceso" placeholder="Ej. DVR Hikvision"
                     value={access.device} onChange={(e) => updateFormAccess(index, 'device', e.target.value)}
+                    sx={{ bgcolor: '#fff' }}
                   />
                   <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                     <TextField
                       fullWidth size="small" label="Usuario / correo" placeholder="admin / correo@..."
                       value={access.user} onChange={(e) => updateFormAccess(index, 'user', e.target.value)}
+                      sx={{ bgcolor: '#fff' }}
                     />
                     <TextField
                       fullWidth size="small" label="Contraseña" placeholder="Contraseña"
                       value={access.password} onChange={(e) => updateFormAccess(index, 'password', e.target.value)}
+                      sx={{ bgcolor: '#fff' }}
                     />
                   </Stack>
                   <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                     <TextField
                       fullWidth size="small" label="Correo Gmail (opcional)" placeholder="Solo si aplica"
                       value={access.gmail} onChange={(e) => updateFormAccess(index, 'gmail', e.target.value)}
+                      sx={{ bgcolor: '#fff' }}
                     />
                     <TextField
                       fullWidth size="small" label="Clave Gmail (opcional)" placeholder="Solo si aplica"
                       value={access.gmailPassword} onChange={(e) => updateFormAccess(index, 'gmailPassword', e.target.value)}
+                      sx={{ bgcolor: '#fff' }}
                     />
                   </Stack>
                   <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                     <TextField
                       fullWidth size="small" label="IP (opcional)" placeholder="192.168.1.1"
                       value={access.ip} onChange={(e) => updateFormAccess(index, 'ip', e.target.value)}
+                      sx={{ bgcolor: '#fff' }}
                     />
                     <TextField
                       fullWidth size="small" label="Serial (opcional)" placeholder="N° de serie"
                       value={access.serial} onChange={(e) => updateFormAccess(index, 'serial', e.target.value)}
+                      sx={{ bgcolor: '#fff' }}
                     />
                   </Stack>
                   <TextField
                     fullWidth size="small" label="Nota (opcional)"
                     value={access.note} onChange={(e) => updateFormAccess(index, 'note', e.target.value)}
+                    sx={{ bgcolor: '#fff' }}
                   />
                 </Stack>
               </Paper>
@@ -770,7 +860,7 @@ function PasswordApp() {
             fullWidth
             onClick={addFormAccessRow}
             startIcon={<Plus size={18} />}
-            sx={{ mt: 2, py: 1.3, border: '2px dashed #C7D2FE', borderRadius: 2 }}
+            sx={{ mt: 2, py: 1.1, border: '1px dashed #93C5FD', borderRadius: '8px', bgcolor: '#F8FBFF' }}
           >
             Agregar otro dispositivo
           </Button>
@@ -796,7 +886,7 @@ function PasswordApp() {
 
       {/* ── Historial ── */}
       <Dialog open={isHistoryOpen} onClose={() => setIsHistoryOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: '1.05rem', fontWeight: 600 }}>
           <History size={20} /> Historial de cambios
         </DialogTitle>
         <DialogContent dividers>
@@ -806,7 +896,7 @@ function PasswordApp() {
           {liveHistoryAccess?.history?.length > 0 ? (
             <Stack spacing={1}>
               {liveHistoryAccess.history.map((h, index) => (
-                <Box key={index} sx={{ border: '1px solid #E5E7EB', borderRadius: 2, p: 1.2 }}>
+                <Box key={index} sx={{ border: '1px solid #E5E7EB', borderRadius: '10px', p: 1.2, bgcolor: '#F8FAFC' }}>
                   <Stack direction="row" alignItems="center" spacing={0.75} sx={{ mb: 0.25 }}>
                     <Clock size={14} color="#9CA3AF" />
                     <Typography variant="caption" color="text.secondary">{h.date}</Typography>
@@ -820,7 +910,7 @@ function PasswordApp() {
               ))}
             </Stack>
           ) : (
-            <Box sx={{ textAlign: 'center', py: 4, color: 'text.secondary', border: '1px dashed #D1D5DB', borderRadius: 2 }}>
+            <Box sx={{ textAlign: 'center', py: 4, color: 'text.secondary', border: '1px dashed #D1D5DB', borderRadius: '10px' }}>
               <History size={28} style={{ opacity: 0.4, marginBottom: 6 }} />
               <Typography variant="body2">Aún no hay cambios registrados.</Typography>
             </Box>
@@ -831,14 +921,25 @@ function PasswordApp() {
         </DialogActions>
       </Dialog>
 
-      {/* ── Aviso ── */}
+      {/* ── Aviso (mismo estilo oscuro que los demás avisos del dashboard) ── */}
       <Snackbar
         open={snackbar.open}
         autoHideDuration={1800}
         onClose={() => setSnackbar(s => ({ ...s, open: false }))}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
-        <Alert severity={snackbar.severity} variant="filled" sx={{ borderRadius: 5 }}>
+        <Alert
+          severity={snackbar.severity}
+          variant="filled"
+          icon={snackbar.severity === 'success' ? <Check size={16} color="#4ADE80" /> : undefined}
+          sx={{
+            borderRadius: '10px',
+            fontSize: 13,
+            fontWeight: 500,
+            alignItems: 'center',
+            ...(snackbar.severity === 'success' ? { bgcolor: '#111827', color: '#fff' } : {})
+          }}
+        >
           {snackbar.message}
         </Alert>
       </Snackbar>

@@ -113,20 +113,22 @@ export default function UsuarioRoles() {
               Este usuario no tiene roles asignados.
             </div>
           )}
-          {rolesAsignados.map(r => (
-            <div key={r.id} className="sg-check between">
-              <span>{r.name}<small>{r.description}</small></span>
-              <button
-                type="button"
-                className="btn-del"
-                onClick={() => quitar(r.id)}
-                disabled={saving}
-                title="Quitar"
-              >
-                <i className="fas fa-trash"></i>
-              </button>
-            </div>
-          ))}
+       {rolesAsignados.map(r => (
+  <div key={r.id} className="sg-check between">
+    <span>{r.name}<small>{r.description}</small></span>
+    <button
+      type="button"
+      className="sg-btn"
+      onClick={() => {
+        if (window.confirm(`¿Quitar el rol ${r.name}?`)) quitar(r.id);
+      }}
+      disabled={saving}
+      title="Quitar"
+    >
+      Quitar
+    </button>
+  </div>
+))}
         </div>
       </section>
     </div>

@@ -7,9 +7,9 @@ import Login from './pages/Seguridad/Login';
 // import Ventas from './pages/Ventas';
 import Egresos from './pages/Egresos';
 import Clientes from './pages/Clientes';
-import Productos from './pages/ventas/Almacen';
+// import Productos from './pages/ventas/Almacen';
 import Cotizaciones from './pages/ventas/Cotizaciones';
-import Almacen from './pages/ventas/Almacen';
+import Almacen from './pages/operaciones/Almacen';
 import Cobrar from './pages/ventas/Cobrar';
 import AnalisisComercial from './pages/ventas/AnalisisComercial';
 import Passwords from './pages/Password';
@@ -46,16 +46,19 @@ export default function App() {
                       <Route path="/" element={<Ventas />} />
                       <Route path="/egresos" element={<Egresos />} />
                       <Route path="/clientes" element={<Clientes />} />
-                      <Route path="/productos" element={<Productos />} />
+                      {/* <Route path="/productos" element={<Productos />} /> */}
                       <Route path="/passwords" element={<Passwords />} />
                       <Route path="/ventas" element={<Ventas />} />
+
                       <Route path="/herramientas" element={<Herramientas />} />
+                      <Route path="/almacen" element={<Almacen />} />
+
+
                       <Route path="/asignaciones" element={<Asignaciones />} />
                       <Route path="/catalogo" element={<Catalogo />} />
 
                       <Route path="/analisis" element={<AnalisisComercial />} />
                       <Route path="/cotizaciones" element={<Cotizaciones />} />
-                      <Route path="/almacen" element={<Almacen />} />
                       <Route path="/cobrar" element={<Cobrar />} />
 
 
