@@ -19,6 +19,8 @@ import {
   subirImagenProducto,
 } from '../api';
 
+
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 /* ───────────── Utilidades ───────────── */
 
 const TIPOS = {
@@ -72,7 +74,7 @@ function Margen({ costo, precio }) {
 /* ── Imágenes: se guardan como archivo en el servidor, la BD solo guarda el nombre ── */
 
 // Si entran desde otras PCs de la red, cambia localhost por la IP del servidor
-const urlImg = (n) => `http://localhost:3000/uploads/catalogo/${n}`;
+const urlImg = (n) => `${API_URL}/uploads/catalogo/${n}`;
 
 // Reduce la foto a máx. 800px y la convierte a JPEG liviano
 function reducirImagen(file, max = 800) {
