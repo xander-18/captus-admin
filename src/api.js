@@ -1,5 +1,5 @@
 // src/api.js
-const API_URL = import.meta.env.VITE_API_URL || '??';
+export const API_URL = import.meta.env.VITE_API_URL || '??';
 
 // Token de acceso en memoria, lo gestiona AuthContext
 let accessToken = null;
@@ -205,6 +205,10 @@ export const getLead           = (id)       => apiFetch(`/api/leads/${id}`);
 export const postLead          = (data)     => apiFetch('/api/leads', { method: 'POST', body: JSON.stringify(data) });
 export const putLead           = (id, data) => apiFetch(`/api/leads/${id}`, { method: 'PUT', body: JSON.stringify(data) });
 export const deleteLead        = (id)       => apiFetch(`/api/leads/${id}`, { method: 'DELETE' });
+
+export const getVersiones = (id)    => apiFetch(`/api/cotizaciones/${encodeURIComponent(id)}/versiones`);
+export const getVersion   = (id, n) => apiFetch(`/api/cotizaciones/${encodeURIComponent(id)}/versiones/${n}`);
+
 
 export const syncReciboDeCotizacion = (cotizacionId, data) =>
   apiFetch(`/api/recibos/cotizacion/${encodeURIComponent(cotizacionId)}`, { method: 'PUT', body: JSON.stringify(data) });

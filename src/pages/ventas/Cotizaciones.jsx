@@ -17,6 +17,8 @@ import {
   GripVertical,
   Pencil,
   Save,
+  Images,
+  History,
 } from "lucide-react";
 import KitPicker from "../../components/KitPicker";
 import ProductoSelect, { BuscadorProductos } from "../../components/ProductoSelect";
@@ -44,7 +46,12 @@ import { useNavigate } from "react-router-dom";
 import { Receipt } from "lucide-react";
 import { postRecibo, syncReciboDeCotizacion } from "../../api";
 import { reciboDesdeCotizacion } from "../../utils/recibos";
+import BotonPriv from "../../components/BotonPriv";
 import useAtajosEditor from "../../utils/useAtajosEditor";
+import GaleriaImagenes from "../../components/GaleriaImagenes";
+import HistorialVersiones from "../../components/HistorialVersiones";
+import { alertaSwal, confirmarSwal } from "../../common/common";
+
 const RUTA_COBRAR = "/cobrar";
 
 const CUSTOM_OPTION = "__custom__";
@@ -80,6 +87,7 @@ const marcarKit = (patch) =>
     ? { ...patch, items: { ...patch.items, equipos: patch.items.equipos.map((it) => ({ ...it, deKit: true })) } }
     : patch;
 
+    
 // Escritorio = 768px o más. Por debajo, las columnas de costo arrancan ocultas.
 const esEscritorio = () =>
   typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches;
@@ -170,7 +178,6 @@ export function calcularResumen(q) {
     nItems: (q.items?.equipos?.length || 0) + (q.items?.accesorios?.length || 0),
   };
 }
-
 // El número (0476-2026) lo asigna el servidor la primera vez que se guarda.
 function blankQuote() {
   return {
@@ -198,6 +205,7 @@ function blankQuote() {
     serviciosAdicionales: [],
     descuentos: [],
     nota: "",              // texto libre; sale en el PDF antes de Términos y condiciones
+    imagenesPdf: [],
     garantia: garantiaDefault(),
     ajusteGlobal: 0,      // heredado: ya no se edita; se respeta en cotizaciones antiguas
     fecha: new Date().toISOString(),
@@ -251,6 +259,9 @@ const pendientesDeConfirmar = (q) => {
   if (q.certificado?.required && q.certificado.value > 0 && q.certificado.approval !== "approved") p.push("Certificado");
   return p;
 };
+
+
+
 
 const errGuardar = (e) =>
   alert(
@@ -332,6 +343,9 @@ export default function CotizacionesApp() {
   const [catalog, setCatalog] = useState({ equipos: [], accesorios: [] });
   const [kits, setKits] = useState([]);
   const [kitOpen, setKitOpen] = useState(false);
+  const [galeriaOpen, setGaleriaOpen] = useState(false);
+  // const [historialOpen, setHistorialOpen] = useState(false);
+  const [historialId, setHistorialId] = useState(null); // id de la cotización cuyo historial se está viendo
   const [buscando, setBuscando] = useState(false);
   const [errorDoc, setErrorDoc] = useState("");
   const [busqueda, setBusqueda] = useState("");
@@ -356,6 +370,50 @@ export default function CotizacionesApp() {
     }
   };
 
+
+//   const restaurarVersion = (datos) => {
+//   const { version, ...resto } = datos;
+//   setQuote((cur) =>
+//     aseguraGarantia({ ...resto, id: cur.id, numero: cur.numero, status: cur.status, fechas: cur.fechas })
+//   );
+//   setHistorialOpen(false);
+//   setAviso("Versión cargada en el editor. Pulsa Guardar para guardarla como versión nueva.");
+// };
+const restaurarVersion = (datos) => {
+  const actual = quotes.find((x) => x.id === datos.id);
+  if (!actual) return;
+  const guardada = aseguraGarantia(actual);
+  const { version, ...resto } = datos;
+
+  // Se abre la versión vieja en el editor, pero la "base" es lo guardado hoy:
+  // así aparece "● Sin guardar" y nada se pisa hasta que pulsen Guardar.
+  const q = aseguraGarantia({
+    ...resto,
+    id: guardada.id,
+    numero: guardada.numero,
+    status: guardada.status,
+    fechas: guardada.fechas,
+  });
+  reiniciar(q);
+  setQuote(q);
+  setBase(JSON.stringify(guardada));
+  setView("editor");
+  setPreview(null);
+  setHistorialId(null);
+  setAviso("Versión cargada. Revisa los cambios y pulsa Guardar para confirmarlos.");
+};
+
+
+const pdfDeVersion = async (datos) => {
+  setExportandoPDF("Preparando PDF…");
+  try {
+    await exportarPDF(datos, calcularResumen(datos), catalog);
+  } catch (e) {
+    alert("No se pudo generar el PDF: " + e.message);
+  } finally {
+    setExportandoPDF(null);
+  }
+};
 
   // Cargar la lista desde el servidor
   const cargar = () => {
@@ -601,6 +659,7 @@ export default function CotizacionesApp() {
 
   // Descarga directa desde la lista: un clic, sin preguntas
   const descargarPDF = async (q) => {
+    if (!(await validarImagenes(q))) return;
     setExportandoPDF("Preparando PDF…");
     try {
       await exportarPDF(q, calcularResumen(q), catalog);
@@ -617,14 +676,57 @@ export default function CotizacionesApp() {
   const estaVaciaYNueva = () =>
     !quotes.some((x) => x.id === quote.id) && summary.nItems === 0 && !quote.cliente && !quote.proyecto;
 
+  //   const guardarYVolver = async () => {
+  //      if (enCurso.current || guardando || exportandoPDF) return;
+  //   if (estaVaciaYNueva()) {
+  //     setAviso("Agrega un cliente, un proyecto o algún equipo antes de guardar");
+  //     return;
+  //   }
+  //     enCurso.current = true; // bloquea el doble clic
+  //   if (!(await validarImagenes(quote))) { enCurso.current = false; return; }
+  //     if (estaVaciaYNueva()) { quitarBorrador(quote.id); return setView("list"); }
+  //     if (!(await validarImagenes(quote))) return;  // guardarYVolver
+  // if (!(await validarImagenes(q))) return;      // descargarPDF
+  //     try {
+  //       await guardar();
+  //       setView("list");
+  //     } catch (e) {
+  //       errGuardar(e);
+  //     }
+  //   };
   const guardarYVolver = async () => {
-    if (estaVaciaYNueva()) { quitarBorrador(quote.id); return setView("list"); }
+    if (enCurso.current || guardando || exportandoPDF) return;
+
+    // Cotización nueva y vacía: no se guarda, simplemente se vuelve a la lista
+    if (estaVaciaYNueva()) {
+      quitarBorrador(quote.id);
+      return setView("list");
+    }
+
+    enCurso.current = true; // bloquea el doble clic
     try {
       await guardar();
       setView("list");
     } catch (e) {
       errGuardar(e);
+    } finally {
+      enCurso.current = false;
     }
+  };
+
+
+
+
+  const validarImagenes = async (q) => {
+    if (q.imagenesPdf?.length) return true;
+    const seguir = await confirmarSwal({
+      title: "Sin imágenes",
+      text: "¿Quieres continuar sin imágenes en el PDF?",
+      confirmar: "Sí, continuar",
+      cancelar: view === "editor" ? "Elegir imágenes" : "Cancelar",
+    });
+    if (!seguir && view === "editor") setGaleriaOpen(true);
+    return seguir;
   };
 
   // Botón GUARDAR: guarda en el sistema y, si hay una carpeta compartida configurada,
@@ -860,28 +962,28 @@ export default function CotizacionesApp() {
   // );
 
 
-const filtradas = useMemo(
-  () =>
-    quotes.filter(
-      (q) =>
-        (filtroEstado === "todas" || q.status === filtroEstado) &&
-        coincide(q, toks, catalog)
-    ),
-  [quotes, toks, catalog, filtroEstado]
-);
+  const filtradas = useMemo(
+    () =>
+      quotes.filter(
+        (q) =>
+          (filtroEstado === "todas" || q.status === filtroEstado) &&
+          coincide(q, toks, catalog)
+      ),
+    [quotes, toks, catalog, filtroEstado]
+  );
 
-// Conteo por estado para mostrarlo en los chips (sobre todas, sin filtrar)
-const conteoEstados = useMemo(() => {
-  const c = { todas: quotes.length };
-  quotes.forEach((q) => { c[q.status] = (c[q.status] || 0) + 1; });
-  return c;
-}, [quotes]);
+  // Conteo por estado para mostrarlo en los chips (sobre todas, sin filtrar)
+  const conteoEstados = useMemo(() => {
+    const c = { todas: quotes.length };
+    quotes.forEach((q) => { c[q.status] = (c[q.status] || 0) + 1; });
+    return c;
+  }, [quotes]);
 
-// Total vendido de lo que se está viendo (útil con el filtro "Ganadas")
-const totalFiltrado = useMemo(
-  () => filtradas.reduce((a, q) => a + calcularResumen(q).ventaTotal, 0),
-  [filtradas]
-);
+  // Total vendido de lo que se está viendo (útil con el filtro "Ganadas")
+  const totalFiltrado = useMemo(
+    () => filtradas.reduce((a, q) => a + calcularResumen(q).ventaTotal, 0),
+    [filtradas]
+  );
 
   const p = plantillaDe(quote);
   const esKit = p !== "simple";
@@ -894,7 +996,9 @@ const totalFiltrado = useMemo(
     quote,
     setQuote,
     enEditor: view === "editor",
-    bloqueado: !!(kitOpen || preview || exportando || exportandoPDF),
+    // bloqueado: !!(kitOpen || preview || exportando || exportandoPDF),
+    // bloqueado: !!(kitOpen || galeriaOpen || preview || exportando || exportandoPDF),
+    bloqueado: !!(kitOpen || galeriaOpen || historialId || preview || exportando || exportandoPDF),
     onGuardar: guardarManual,
     onAviso: setAviso,
   });
@@ -920,13 +1024,14 @@ const totalFiltrado = useMemo(
               </span>
             )}
           </div>
-
           <div className="topbar-right">
             <div className="topbar-actions">
               {view === "list" ? (
-                <button className="btn btn-primary" onClick={newQuote}>
-                  <Plus size={16} /> Nueva cotización
-                </button>
+
+              <button className="btn btn-primary" onClick={newQuote}>
+  <Plus size={16} /> Nueva cotización
+</button>
+
               ) : (
                 <>
                   {STATUS_BTN[quote.status] && (
@@ -938,10 +1043,16 @@ const totalFiltrado = useMemo(
                       {STATUS_BTN[quote.status]}
                     </button>
                   )}
+                  {/* {quote.numero && (
+  <button className="btn" onClick={() => setHistorialOpen(true)} disabled={ocupado}
+          title="Ver y comparar versiones anteriores (solo las ya guardadas)">
+    <History size={16} /> Historial
+  </button>
+)} */}
                   <button className={`btn ${sucio ? "btn-primary" : ""}`} onClick={guardarManual} disabled={ocupado} title="Guardar la cotización (y el PDF en la carpeta compartida, si está configurada)">
                     <Save size={16} /> {guardando ? "Guardando…" : "Guardar"}
                   </button>
-                  <button
+                  {/* <button
                     className="btn"
                     disabled={ocupado}
                     onClick={() => {
@@ -949,6 +1060,21 @@ const totalFiltrado = useMemo(
                         pendientes.length &&
                         !window.confirm(`Falta confirmar: ${pendientes.join(", ")}.\nEse monto NO saldrá en el PDF. ¿Exportar de todos modos?`)
                       ) return;
+                      setExportando(quote);
+                    }}
+                  >
+                    <FileDown size={16} /> Exportar
+                  </button> */}
+                  <button
+                    className="btn"
+                    disabled={ocupado}
+                    onClick={async () => {
+                      if (!(await validarImagenes(quote))) return;
+                      if (pendientes.length && !(await confirmarSwal({
+                        title: `Falta confirmar: ${pendientes.join(", ")}`,
+                        text: "Ese monto NO saldrá en el PDF. ¿Exportar de todos modos?",
+                        confirmar: "Exportar",
+                      }))) return;
                       setExportando(quote);
                     }}
                   >
@@ -1009,42 +1135,42 @@ const totalFiltrado = useMemo(
                   )}
                 </div>
               </div>
-<div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", padding: "10px 24px 0" }}>
-  {[["todas", "Todas"], ...Object.entries(STATUS_LABELS)].map(([k, label]) => {
-    const activo = filtroEstado === k;
-    const c = STATUS_COLORS[k];
-    return (
-      <button
-        key={k}
-        onClick={() => setFiltroEstado(k)}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 6,
-          padding: "5px 12px",
-          borderRadius: 999,
-          fontSize: 12,
-          fontWeight: 700,
-          cursor: "pointer",
-          fontFamily: "inherit",
-          border: activo ? `1.5px solid ${c?.dot || "#4f46e5"}` : "1.5px solid #e2e8f0",
-          background: activo ? (c?.bg || "#eef2ff") : "#fff",
-          color: activo ? (c?.fg || "#3730a3") : "#475569",
-        }}
-      >
-        {c && <span style={{ width: 8, height: 8, borderRadius: "50%", background: c.dot }} />}
-        {label}
-        <span style={{ opacity: 0.7, fontWeight: 600 }}>{conteoEstados[k] || 0}</span>
-      </button>
-    );
-  })}
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", padding: "10px 24px 0" }}>
+                {[["todas", "Todas"], ...Object.entries(STATUS_LABELS)].map(([k, label]) => {
+                  const activo = filtroEstado === k;
+                  const c = STATUS_COLORS[k];
+                  return (
+                    <button
+                      key={k}
+                      onClick={() => setFiltroEstado(k)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "5px 12px",
+                        borderRadius: 999,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        fontFamily: "inherit",
+                        border: activo ? `1.5px solid ${c?.dot || "#4f46e5"}` : "1.5px solid #e2e8f0",
+                        background: activo ? (c?.bg || "#eef2ff") : "#fff",
+                        color: activo ? (c?.fg || "#3730a3") : "#475569",
+                      }}
+                    >
+                      {c && <span style={{ width: 8, height: 8, borderRadius: "50%", background: c.dot }} />}
+                      {label}
+                      <span style={{ opacity: 0.7, fontWeight: 600 }}>{conteoEstados[k] || 0}</span>
+                    </button>
+                  );
+                })}
 
-  {filtroEstado === "ganada" && filtradas.length > 0 && (
-    <span style={{ marginLeft: "auto", fontSize: 13, color: "#14532d", fontWeight: 700 }}>
-      {filtradas.length} vendidas · {fmt(totalFiltrado)}
-    </span>
-  )}
-</div>
+                {filtroEstado === "ganada" && filtradas.length > 0 && (
+                  <span style={{ marginLeft: "auto", fontSize: 13, color: "#14532d", fontWeight: 700 }}>
+                    {filtradas.length} vendidas · {fmt(totalFiltrado)}
+                  </span>
+                )}
+              </div>
 
 
               {cargando ? (
@@ -1069,10 +1195,10 @@ const totalFiltrado = useMemo(
                 <div className="list-empty">
                   <div className="empty-title">Sin resultados</div>
                   <div className="empty-text">
-  {busqueda
-    ? <>No hay cotizaciones que contengan “{busqueda}”{filtroEstado !== "todas" && <> en «{STATUS_LABELS[filtroEstado]}»</>}.</>
-    : <>No hay cotizaciones en estado «{STATUS_LABELS[filtroEstado]}».</>}
-</div>
+                    {busqueda
+                      ? <>No hay cotizaciones que contengan “{busqueda}”{filtroEstado !== "todas" && <> en «{STATUS_LABELS[filtroEstado]}»</>}.</>
+                      : <>No hay cotizaciones en estado «{STATUS_LABELS[filtroEstado]}».</>}
+                  </div>
                 </div>
               ) : (
                 <table className="list-table">
@@ -1133,6 +1259,15 @@ const totalFiltrado = useMemo(
 
                           <td className="cell-actions" onClick={(e) => e.stopPropagation()}>
                             <div className="row-actions">
+                             <BotonPriv
+  privilegeName="PRIV_BTN_COTIZACION_HISTORIAL"
+  className="btn-row"
+  title="Ver cómo ha ido cambiando esta cotización"
+  onClick={() => setHistorialId(row.id)}
+  disabled={ocupado}
+>
+  <History size={14} /> Historial
+</BotonPriv>
                               {row.status === "ganada" && (
                                 <button
                                   className="btn-row btn-row-success"
@@ -1514,6 +1649,19 @@ const totalFiltrado = useMemo(
                     />
                   )}
                 </div>
+                <div className="separator spaced"></div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <button className="btn" onClick={() => setGaleriaOpen(true)}>
+                    <Images size={16} /> Elegir imágenes para el PDF
+                  </button>
+                  <small style={{ color: "#64748b" }}>
+                    {(quote.imagenesPdf || []).length > 0
+                      ? `${quote.imagenesPdf.length} imagen(es) saldrán al final del PDF.`
+                      : "Ninguna: el PDF sale solo con la cotización."}
+                  </small>
+                </div>
+
+
               </div>
 
               {/* RESUMEN FINANCIERO */}
@@ -1620,6 +1768,25 @@ const totalFiltrado = useMemo(
           onApply={(patch) => setQuote((q) => ({ ...q, ...marcarKit(patch), kitOrigen: patch.kitOrigen ?? q.kitOrigen }))}
         />
 
+    <HistorialVersiones
+  open={!!historialId}
+  onClose={() => setHistorialId(null)}
+  quoteId={historialId}
+  catalog={catalog}
+  calcular={calcularResumen}
+  estados={STATUS_LABELS}
+  onRestaurar={restaurarVersion}
+  onPdf={pdfDeVersion}
+/>
+        <GaleriaImagenes
+          open={galeriaOpen}
+          onClose={() => setGaleriaOpen(false)}
+          catalog={catalog}
+          quote={quote}
+          seleccion={quote.imagenesPdf || []}
+          onChange={(v) => updateField("imagenesPdf", v)}
+        />
+
         {preview && (
           <PreviewModal
             quote={preview}
@@ -1628,7 +1795,8 @@ const totalFiltrado = useMemo(
             onClose={() => setPreview(null)}
             onEdit={openQuote}
             onDuplicate={duplicar}
-            onExport={(q) => setExportando(q)}
+            // onExport={(q) => setExportando(q)}
+            onExport={async (q) => { if (await validarImagenes(q)) setExportando(q); }}
           />
         )}
 
