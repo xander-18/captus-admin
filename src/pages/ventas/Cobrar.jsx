@@ -4,10 +4,11 @@
 // Aquí se registran abonos, adicionales y descuentos (lo que cambia después) y se descarga el PDF.
 // El Total original del recibo no se modifica en los recibos de cotización: adicionales y descuentos van aparte
 // y se comparan con lo abonado. En los recibos personalizados (sin cotización) el detalle sí se puede editar.
+// El botón "Reporte" abre el reporte de cobranza (períodos, filtros y Excel) en ReporteCobros.jsx.
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import {
-  ArrowLeft, Search, X, FileDown, Plus, Minus, Trash2, Check, Eye, Pencil, Info, Wallet, FileText,
+  ArrowLeft, Search, X, FileDown, Plus, Minus, Trash2, Check, Eye, Pencil, Info, Wallet, FileText, BarChart3,
 } from "lucide-react";
 import {
   getRecibos, postRecibo, postAbono, deleteAbono, postLinea, deleteLinea, getCatalogo, putRecibo, putDetalleRecibo,
@@ -19,6 +20,7 @@ import {
 import { clave, normalizarTexto } from "../../utils/textos";
 import { consultarDocumento } from "../../components/consultarDocument";
 import { BuscadorProductos } from "../../components/ProductoSelect";
+import ReporteCobros from "../../components/ReporteCobros";
 
 const FILTROS = [
   ["todos", "Todos"],
@@ -37,6 +39,7 @@ export default function Cobrar() {
   const [error, setError] = useState("");
   const [selId, setSelId] = useState(location.state?.abrirId ?? null); // viene de "Generar recibo"
   const [nuevo, setNuevo] = useState(false); // formulario de recibo sin cotización
+  const [reporte, setReporte] = useState(false); // reporte de cobranza
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState("todos");
   const [aviso, setAviso] = useState("");
@@ -97,6 +100,7 @@ export default function Cobrar() {
   const volver = () => {
     setSelId(null);
     setNuevo(false);
+    setReporte(false);
   };
 
   return (
@@ -104,14 +108,14 @@ export default function Cobrar() {
       <div className="app">
         <header className="topbar">
           <div className="topbar-left">
-            {(sel || nuevo) && (
+            {(sel || nuevo || reporte) && (
               <button className="back-btn" onClick={volver} aria-label="Volver a la lista">
                 <ArrowLeft size={16} />
                 <span className="back-label">Volver a la lista</span>
               </button>
             )}
             <span className="page-title">
-              {sel ? `Recibo ${sel.numero}` : nuevo ? "Nuevo recibo" : "Cobrar"}
+              {sel ? `Recibo ${sel.numero}` : nuevo ? "Nuevo recibo" : reporte ? "Reporte de cobranza" : "Cobrar"}
             </span>
           </div>
           <div className="topbar-right">
@@ -121,10 +125,15 @@ export default function Cobrar() {
                   <FileDown size={16} /> {pdfId === sel.id ? "Generando…" : "Descargar PDF"}
                 </button>
               )}
-              {!sel && !nuevo && (
-                <button className="btn btn-primary" onClick={() => setNuevo(true)}>
-                  <Plus size={16} /> Nuevo recibo
-                </button>
+              {!sel && !nuevo && !reporte && (
+                <>
+                  <button className="btn" onClick={() => setReporte(true)}>
+                    <BarChart3 size={16} /> Reporte
+                  </button>
+                  <button className="btn btn-primary" onClick={() => setNuevo(true)}>
+                    <Plus size={16} /> Nuevo recibo
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -132,7 +141,7 @@ export default function Cobrar() {
 
         <div className="main">
           {/* ───────── LISTA ───────── */}
-          {!sel && !nuevo && (
+          {!sel && !nuevo && !reporte && (
             <div id="viewList">
               <div
                 className="list-header"
@@ -257,6 +266,15 @@ export default function Cobrar() {
             </div>
           )}
 
+          {/* ───────── REPORTE DE COBRANZA ───────── */}
+        {reporte && (
+  <div style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: "auto" }}>
+    <ReporteCobros
+      recibos={recibos}
+      onAbrir={(id) => { setReporte(false); setSelId(id); }}
+    />
+  </div>
+)}
           {/* ───────── NUEVO RECIBO (sin cotización) ───────── */}
           {nuevo && (
             <NuevoRecibo
